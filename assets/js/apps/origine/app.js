@@ -160,7 +160,7 @@
       }));
 
     return ui.card(h('span', null, 'Origine n° ' + (i + 1), h('span', { class: 'card-title-sub' }, i === 0 ? ' · immédiate' : ' · antérieure')), h('div', { class: 'stack-sm' },
-      a.importNotes ? h('details', { class: 'import-notes' }, h('summary', null, 'Relevé sur l\'état hypothécaire'), h('p', null, a.importNotes)) : null,
+      a.importNotes ? h('details', { class: 'import-notes' }, h('summary', null, /titre de propri/i.test(a.importNotes) && !/état/.test(a.importNotes) ? 'Relevé dans le titre de propriété' : 'Relevé à l\'import (état hypothécaire, titre)'), h('p', null, a.importNotes)) : null,
       ui.field("Type d'acte", ui.selectInput({
         value: a.type, options: E.TYPES_LISTE.map((x) => ({ value: x.id, label: x.libelle })),
         onChange: (v) => { a.type = v; E.completerActe(a); ctx.render(); ctx.changed(); },
@@ -179,6 +179,54 @@
         } }),
       ],
     });
+  }
+
+  /* ---------- Import du titre de propriété ---------- */
+  async function importerTitre(ctx) {
+    const fichier = await new Promise((ok) => { const i = h('input', { type: 'file', accept: '.pdf,application/pdf' }); i.addEventListener('change', () => ok(i.files && i.files[0])); i.click(); });
+    if (!fichier) return;
+    const T = A.titrePropriete;
+    const statut = h('p', null, 'Ouverture du titre…');
+    const overlay = h('div', { class: 'overlay' }, h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true' }, h('h3', { class: 'dialog-title' }, 'Lecture du titre de propriété'), h('div', { class: 'dialog-body' }, statut)));
+    document.body.appendChild(overlay);
+    // On s'arrête dès que le paragraphe « origine de propriété » est entièrement lu.
+    const assez = (t) => { const i = t.search(/ORIGINE DE PROPRI[ÉE]T[ÉE]\s*\n/i); return i >= 0 && /\n\s*(?!ORIGINE)[A-ZÉÈ][A-ZÉÈ ’'\-]{5,}\s*\n/.test(t.slice(i + 30).replace(/\n\s*ORIGINE[^\n]*\n/g, '\n')); };
+    let lu;
+    try {
+      lu = await A.ocr.lirePdf(fichier, { etape: (m) => { statut.textContent = m; }, assez });
+    } catch (e) {
+      overlay.remove();
+      return ui.toast('Lecture du titre impossible : ' + e.message, 'error');
+    }
+    overlay.remove();
+    const res = T.lireTitre(lu.texte);
+    if (!res.origines.length) return ui.toast(res.avertissements[0] || 'Origine de propriété non trouvée dans ce PDF.', 'error');
+    const s = ctx.state;
+    const choix = await ui.dialog('Titre lu : ' + res.origines.length + ' origine' + (res.origines.length > 1 ? 's' : '') + ' trouvée' + (res.origines.length > 1 ? 's' : ''),
+      h('div', { class: 'stack-sm' },
+        h('ul', null, (res.titre ? [h('li', null, h('strong', null, 'Le titre : '), libelleOrigine(res.titre))] : []).concat(res.origines.map((o) => h('li', null, libelleOrigine(o))))),
+        lu.scannees ? h('p', { class: 'small muted' }, lu.scannees + ' page' + (lu.scannees > 1 ? 's' : '') + ' scannée' + (lu.scannees > 1 ? 's' : '') + ' lue' + (lu.scannees > 1 ? 's' : '') + ' par reconnaissance de caractères : vérifiez noms et dates.') : null,
+        ...res.avertissements.map((a) => ui.note(a, 'warn'))),
+      [{ label: 'Annuler', value: null, variant: 'ghost' }, { label: 'Origine de propriété seulement', value: 'origines', variant: 'soft' }, { label: 'Le titre et son origine', value: 'tout', variant: 'primary' }]);
+    if (!choix) return;
+    // Une origine encore vide (dossier neuf) est remplacée par celles du titre.
+    const vide = (a) => !a.date && !(a.acquereurs || []).length && !(a.cedants || []).length && !(a.publication && a.publication.numero) && !(a.notaire && a.notaire.nom);
+    const r = T.integrer({ personnes: s.personnes, actes: s.actes.filter((a) => !vide(a)) }, res, { personne: E.nouvellePersonne, acte: E.nouvelActe }, { avecTitre: choix === 'tout' });
+    s.personnes = r.personnes;
+    s.actes = r.actes;
+    ctx.render(); ctx.changed();
+    const msg = [r.rapport.completees ? r.rapport.completees + ' origine' + (r.rapport.completees > 1 ? 's' : '') + ' déjà présente' + (r.rapport.completees > 1 ? 's' : '') + ' complétée' + (r.rapport.completees > 1 ? 's' : '') : null,
+      r.rapport.ajoutees ? r.rapport.ajoutees + ' ajoutée' + (r.rapport.ajoutees > 1 ? 's' : '') : null,
+      r.rapport.personnesCreees ? r.rapport.personnesCreees + ' personne' + (r.rapport.personnesCreees > 1 ? 's' : '') + ' créée' + (r.rapport.personnesCreees > 1 ? 's' : '') : null].filter(Boolean).join(', ');
+    if (r.rapport.ecarts.length) ui.dialog('Import du titre : ' + msg, h('div', { class: 'stack-sm' }, r.rapport.ecarts.map((e) => ui.note(e, 'warn'))), [{ label: 'Compris', value: true, variant: 'primary' }]);
+    else ui.toast('Titre importé : ' + msg + '.');
+  }
+  function libelleOrigine(o) {
+    const d = (x) => (x ? x.split('-').reverse().join('/') : '?');
+    const noms = (l) => l.map((p) => (p.prenoms ? p.prenoms.split(' ')[0] + ' ' : '') + p.nom).join(', ');
+    return (E.TYPES[o.type] || E.TYPES.vente).libelle + ' du ' + d(o.date) + (o.notaire && o.notaire.nom ? ', Me ' + o.notaire.nom : '')
+      + (o.publication && o.publication.numero ? ', publié le ' + d(o.publication.date) + ' vol. ' + o.publication.volume + ' n° ' + o.publication.numero : '')
+      + (o.acquereurs.length ? ' — ' + noms(o.acquereurs) : '') + (o.cedants.length ? (o.type === 'succession' ? ' (succession de ' : ' (de ') + noms(o.cedants) + ')' : '');
   }
 
   function tabActes(ctx) {
@@ -203,6 +251,10 @@
             ctx.render();
             ctx.changed();
           }) })))),
+      ui.card('Depuis le titre de propriété', h('div', { class: 'import-line' },
+        h('p', { class: 'muted' }, 'Importez le titre (PDF, même scanné) : son paragraphe « Origine de propriété » est transformé en origines antérieures. Une origine déjà présente (même publication ou même date, par exemple lue sur l\'état) est complétée, sans doublon ; les personnes déjà saisies sont reprises.'),
+        h('div', { class: 'card-actions' },
+          ui.button('Importer un titre (PDF)', { icon: 'upload', variant: 'primary', small: true, onClick: () => importerTitre(ctx) })))),
       ui.note('Saisissez les origines de la plus récente à la plus ancienne, jusqu\'à remonter à plus de trente ans. Chaque personne n\'est saisie qu\'une fois : son état civil complet est donné à sa première mention, puis elle est rappelée « susnommée ».'),
       s.actes.map((a, i) => acteCard(ctx, a, i)),
       h('div', { class: 'add-row' }, ui.button('Ajouter une origine antérieure', {
