@@ -1361,3 +1361,8 @@ td .pos { color: #2f7d5b; }
 .nru-alerte-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; }
 .nru-alertes p { margin: 4px 0 0; }
 .nru-alerte-nb { color: var(--warn); }
+
+/* États datés : aperçu tel qu'il sera collé dans l'acte */
+.ed-apercu { background: #fff; color: #1d1d1f; border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; font-family: "Times New Roman", Times, serif; font-size: 15px; line-height: 1.4; outline: none; overflow-x: auto; }
+.ed-apercu:focus { border-color: var(--primary); }
+.ed-apercu table { min-width: 420px; }

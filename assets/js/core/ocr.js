@@ -82,6 +82,38 @@
     await page.render({ canvasContext: g, viewport: vp }).promise;
     return c;
   }
+  // Efface les cadres et les traits (cases des formulaires) : un montant encadré est alors lu sur la ligne de son libellé.
+  function effacerCadres(c) {
+    const g = c.getContext('2d');
+    const W = c.width, H = c.height;
+    const img = g.getImageData(0, 0, W, H), d = img.data;
+    const sombre = new Uint8Array(W * H);
+    for (let i = 0, j = 0; j < sombre.length; i += 4, j++) sombre[j] = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) < 140 ? 1 : 0;
+    const blanc = (j) => { d[j * 4] = d[j * 4 + 1] = d[j * 4 + 2] = 255; };
+    const minH = Math.round(W * 0.055), minV = Math.round(H * 0.012);
+    for (let y = 0; y < H; y++) {
+      let x = 0;
+      while (x < W) {
+        if (!sombre[y * W + x]) { x++; continue; }
+        let x2 = x;
+        while (x2 < W && sombre[y * W + x2]) x2++;
+        if (x2 - x > minH) for (let k = x; k < x2; k++) blanc(y * W + k);
+        x = x2;
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      let y = 0;
+      while (y < H) {
+        if (!sombre[y * W + x]) { y++; continue; }
+        let y2 = y;
+        while (y2 < H && sombre[y2 * W + x]) y2++;
+        if (y2 - y > minV) for (let k = y; k < y2; k++) blanc(k * W + x);
+        y = y2;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
   const pause = () => new Promise((ok) => setTimeout(ok, 30));
 
   // Texte d'une page : lignes reconstituées (même hauteur = même ligne).
@@ -89,7 +121,7 @@
     const lignes = [];
     items.filter((i) => String(i.str).trim()).forEach((i) => {
       const y = i.transform[5];
-      let l = lignes.find((x) => Math.abs(x.y - y) < 2);
+      let l = lignes.find((x) => Math.abs(x.y - y) < 3);
       if (!l) { l = { y, items: [] }; lignes.push(l); }
       l.items.push(i);
     });
@@ -114,7 +146,17 @@
         etape('Page ' + n + ' sur ' + pdf.numPages + ' : reconnaissance du texte (quelques secondes par page)…');
         await pause();
         const { M, api } = await moteurOcr();
-        M.FS.writeFile('/input', await enPng(await imagePage(lib, page)));
+        let image = await imagePage(lib, page);
+        // Scan en basse résolution : agrandi vers 300 ppp (A4 ≈ 2 480 px de large), les chiffres sont mieux lus.
+        if (o.agrandir !== false && image.width < 2200) {
+          const k = Math.min(2, 2480 / image.width);
+          const c2 = h('canvas', { width: Math.round(image.width * k), height: Math.round(image.height * k) });
+          const g2 = c2.getContext('2d');
+          g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high';
+          g2.drawImage(image, 0, 0, c2.width, c2.height);
+          image = c2;
+        }
+        M.FS.writeFile('/input', await enPng(o.effacerCadres ? effacerCadres(image) : image));
         api.SetImageFile(1, 0);
         api.Recognize(null);
         texte += api.GetUTF8Text() + '\n';
