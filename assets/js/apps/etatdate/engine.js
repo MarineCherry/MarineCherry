@@ -21,7 +21,7 @@
 
   const net = (t) => String(t || '').replace(/[\s  ]+/g, ' ').trim();
   const sa = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const RE_MONTANT = /(-?\d{1,3}(?:[   .]\d{3})*[,.]\d{2}|-?\d+[,.]\d{2})(?!\d)/g;
+  const RE_MONTANT = /(?<![\d,.])(-?\d{1,3}(?:[   .]\d{3})*[,.]\d{2}|-?\d+[,.]\d{2})(?!\d)/g;
   const nombre = (s) => { const v = parseFloat(String(s).replace(/[   ]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
   const arrondi = (x) => Math.round(x * 100) / 100;
   // Format de l'acte : 1 106,97 (deux décimales, espace des milliers).
@@ -147,7 +147,8 @@
     const ent = lignes.slice(0, 40).join(' ');
     res.dateMutation = (/date envisag[ée]e pour la mutation\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i.exec(ent) || [])[1] || '';
     res.lots = net((/N° des lots\s*:?\s*([\d ,/-]+)/i.exec(ent) || [])[1]);
-    let partie = null, enAttente = null, attenteAge = 0, sousEch = 'budget';
+    let partie = null, enAttente = null, attenteAge = 0, sousEch = 'budget', echActif = false;
+    const ech = {};
     const poser = (p, cle, v) => { if (res[p][cle] === undefined || res[p][cle] === null) res[p][cle] = v; };
     for (let i = 0; i < lignes.length; i++) {
       const l = lignes[i], s = sa(l);
@@ -167,15 +168,32 @@
         if (np !== 'annexe' && np !== 'alur') continue;
       }
       if (!partie) continue;
-      // Échéances : « Date d'exigibilité 01/01/2027 Montant 40,88 ».
+      // Échéances : dates et montants relevés dans l'ordre, puis associés (une ligne « Date … Montant … » par échéance,
+      // ou colonne des dates lue d'un bloc puis colonne des montants), quel que soit leur nombre.
       if (partie === 'p3') {
-        if (/dans le budget previsionnel/.test(s)) sousEch = 'budget';
-        else if (/hors budget/.test(s)) sousEch = 'horsBudget';
-        else if (/fonds (?:de )?travaux/.test(s) && !/date d.exig/.test(s)) sousEch = 'fondsTravaux';
-        const e = /(\d{2}\/\d{2}\/\d{4})/.exec(l);
-        if (e && /exigib|montant|appel/i.test(s) || (e && montantDeLigne(l) !== null && /^\s*\d{2}\/\d{2}/.test(l))) {
-          const m = montantDeLigne(l.slice(e.index + 10));
-          if (m !== null) { res.p3[sousEch].push({ date: e[1], montant: m, libelle: net(l.replace(e[0], '').replace(/date d.exigibilit[ée]|montant\s*:?/gi, '').replace(RE_MONTANT, '')).replace(/^[-–:\s]+|[-–:\s]+$/g, '') }); continue; }
+        if (/non encore exigibles/.test(s)) echActif = true;
+        if (/dans le budget previsionnel/.test(s)) { sousEch = 'budget'; echActif = true; }
+        else if (/hors budget/.test(s)) { sousEch = 'horsBudget'; echActif = true; }
+        else if (/fonds (?:de )?travaux/.test(s) && !/date d.exig/.test(s) && echActif) sousEch = 'fondsTravaux';
+        if (echActif) {
+          const q = ech[sousEch] = ech[sousEch] || { dates: [], montants: [] };
+          // Dates tolérantes aux séparateurs mal lus (« 01/0172027 » reste illisible, « 01.04 /2027 » est lue).
+          const RE_D = /(?<!\d)(\d{2})\s*[\/.\-|]\s*(\d{2})\s*[\/.\-|]\s*((?:19|20)\d{2})(?!\d)/g;
+          const dates = [...l.matchAll(RE_D)].map((d) => [d[0], d[1] + '/' + d[2] + '/' + d[3]]);
+          const reste = l.replace(RE_D, ' ');
+          const montants = [...reste.matchAll(RE_MONTANT)].map((x) => nombre(x[1]));
+          // Une ligne « Date d'exigibilité … Montant … » dont la date ou le montant est illisible est gardée, à vérifier.
+          const nDates = (s.match(/exigibilit/g) || []).length, nMontants = (s.match(/montant/g) || []).length;
+          // (seulement sur une ligne complète « Date … Montant … » : en lecture par colonnes, les intitulés sont seuls).
+          if (nDates && nMontants) {
+            for (let k = dates.length; k < nDates; k++) dates.push([null, '']);
+            for (let k = montants.length; k < nMontants; k++) montants.push(null);
+          }
+          // Libellé de l'échéance (« APPEL DE FONDS - 3° TRIM. 2024 ») quand la ligne en porte un.
+          const lib = dates.length === 1 ? net(reste.replace(RE_MONTANT, ' ').replace(/date d.exigibilit[ée]|montant\s*:?|[|_<>—]+/gi, ' ')).replace(/^[-–:\s]+|[-–:\s]+$/g, '') : '';
+          dates.forEach((d) => q.dates.push({ date: d[1], libelle: lib }));
+          q.montants.push(...montants);
+          if (dates.length || montants.length) continue;
         }
       }
       if (partie === 'annexe') {
@@ -199,6 +217,13 @@
         if (montant !== null) { res[enAttente[0]][enAttente[1]] = montant; enAttente = null; } else if (attenteAge > 5) enAttente = null;
       }
     }
+    // Association date ↔ montant, dans l'ordre de lecture.
+    Object.keys(ech).forEach((k) => {
+      const q = ech[k];
+      q.dates.forEach((d, i) => { if (i < q.montants.length && (q.montants[i] !== null || d.date)) res.p3[k].push({ date: d.date, montant: q.montants[i], libelle: d.libelle }); });
+      if (res.p3[k].some((e) => !e.date || e.montant === null)) res.avertissements.push('Échéances (' + ({ budget: 'budget prévisionnel', horsBudget: 'hors budget', fondsTravaux: 'fonds de travaux' })[k] + ') : une date ou un montant n\'a pas pu être lu ; complétez-le dans l\'aperçu.');
+      if (q.dates.length !== q.montants.length && (q.dates.length || q.montants.length)) res.avertissements.push('Échéances (' + ({ budget: 'budget prévisionnel', horsBudget: 'hors budget', fondsTravaux: 'fonds de travaux' })[k] + ') : ' + q.dates.length + ' date(s) pour ' + q.montants.length + ' montant(s) ; vérifiez.');
+    });
     controler(res);
     return res;
   }
@@ -325,7 +350,7 @@
       ligne('Avances (emprunt du syndicat auprès des copropriétaires ou de certains d\'entre eux)', p3.r3),
     ] });
     B.push({ type: 'sousTitre2', texte: '2 – Des provisions non encore exigibles' });
-    const ech = (titre, l) => [ligne(titre, null, { sousTitre: true })].concat(l.length ? l.map((e) => ({ libelle: 'Date d\'exigibilité : ' + e.date + (/[A-Za-zÀ-ÿ]{3,}/.test(e.libelle || '') && !/^montant$/i.test(e.libelle) ? ' (' + e.libelle.replace(/[|_<>—]+/g, ' ').replace(/\s+/g, ' ').trim() + ')' : ''), montant: 'Montant : ' + euros(e.montant) })) : [{ libelle: 'Aucune échéance', montant: '' }]);
+    const ech = (titre, l) => [ligne(titre, null, { sousTitre: true })].concat(l.length ? l.map((e) => ({ libelle: 'Date d\'exigibilité : ' + (e.date || 'à vérifier') + (/[A-Za-zÀ-ÿ]{3,}/.test(e.libelle || '') && !/^montant$/i.test(e.libelle) ? ' (' + e.libelle.replace(/[|_<>—]+/g, ' ').replace(/\s+/g, ' ').trim() + ')' : ''), montant: 'Montant : ' + (e.montant === null ? 'à vérifier' : euros(e.montant)) })) : [{ libelle: 'Aucune échéance', montant: '' }]);
     B.push({ type: 'tableau', lignes: ech('Dans le budget prévisionnel', p3.budget).concat(ech('Dans les dépenses hors budget prévisionnel', p3.horsBudget), p3.fondsTravaux.length ? ech('Des cotisations au fonds de travaux', p3.fondsTravaux) : []) });
     const a = res.alur;
     if (res.type === 'pre' && Object.values(a).some((x) => typeof x === 'number')) {

@@ -113,3 +113,25 @@ test('pré-état daté (PDF texte) : mots recollés, montants décalés rattach�
   assert.match(txt, /2ème Partie : Sommes dont le syndicat pourrait être débiteur à l'égard du copropriétaire cédant pour les lots objets de la future mutation :/);
   assert.doesNotMatch(txt, /fonds travaux/); // rubrique absente du formulaire : omise
 });
+
+test('état daté : échéances lues ligne par ligne ou colonne par colonne, quel que soit leur nombre', () => {
+  const debut = '3ÈME PARTIE :\nSOMMES INCOMBANT AU NOUVEAU COPROPRIÉTAIRE\n- avances constituant la réserve ---- 0,00\n2 - des provisions non encore exigibles\n- dans le budget prévisionnel (D. art. 5. 3° b)\n';
+  const lignes = E.lire(debut + 'Date d\'exigibilité 01/01/2027 Montant 40,88\nDate d\'exigibilité 01/04/2027 Montant 40,88\nDate d\'exigibilité 01/07/2027 Montant 40,88\nDate d\'exigibilité 01/10/2027 Montant 40,88');
+  assert.deepStrictEqual(lignes.p3.budget.map((e) => e.date), ['01/01/2027', '01/04/2027', '01/07/2027', '01/10/2027']);
+  // Colonne des dates puis colonne des montants (lecture d'un scan).
+  const colonnes = E.lire(debut + 'Date d\'exigibilité\nDate d\'exigibilité\nDate d\'exigibilité\n01/01/2027\n01/04/2027\n01/07/2027\nMontant 40,88\nMontant 40,88\nMontant 41,00\n- dans les dépenses hors budget prévisionnel\nDate d\'exigibilité 01/01/2027 Montant 6,53');
+  assert.deepStrictEqual(colonnes.p3.budget.map((e) => [e.date, e.montant]), [['01/01/2027', 40.88], ['01/04/2027', 40.88], ['01/07/2027', 41]]);
+  assert.deepStrictEqual(colonnes.p3.horsBudget.map((e) => e.montant), [6.53]);
+  assert.strictEqual(colonnes.p3.r1, 0); // la reconstitution n'est pas prise pour une échéance
+  // Libellé d'appel de fonds conservé (présentation Citya).
+  const citya = E.lire(debut + '01/07/2024 APPEL DE FONDS - 3° TRIM. 2024 580,09\n01/10/2024 APPEL DE FONDS - 4° TRIM. 2024 580,09');
+  assert.deepStrictEqual(citya.p3.budget.map((e) => [e.libelle, e.montant]), [['APPEL DE FONDS - 3° TRIM. 2024', 580.09], ['APPEL DE FONDS - 4° TRIM. 2024', 580.09]]);
+});
+
+test('état daté : date d\'échéance illisible gardée « à vérifier », séparateurs mal lus tolérés', () => {
+  const debut = '3ÈME PARTIE :\nSOMMES INCOMBANT AU NOUVEAU COPROPRIÉTAIRE\n2 - des provisions non encore exigibles\n- dans le budget prévisionnel (D. art. 5. 3° b)\n';
+  const r = E.lire(debut + 'Date d\'exigibilité 0101/2O27 Montant 40,88\nDate d\'exigibilité 01.04 /2027 Montant 40,88\nDate d\'exigibilité 01/07/2027 Montant 40,88');
+  assert.deepStrictEqual(r.p3.budget.map((e) => [e.date, e.montant]), [['', 40.88], ['01/04/2027', 40.88], ['01/07/2027', 40.88]]);
+  assert.match(E.texte(E.blocs(r)), /Date d'exigibilité : à vérifier\tMontant : 40,88/);
+  assert.ok(r.avertissements.some((a) => /pas pu être lu/.test(a)));
+});
