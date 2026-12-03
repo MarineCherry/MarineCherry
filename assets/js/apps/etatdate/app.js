@@ -39,7 +39,7 @@
     const assez = (t) => /3\s*\S{0,4}\s*PARTIE|TROISI[ÈE]ME PARTIE/i.test(t) && /RENSEIGNEMENTS COMPL[ÉE]MENTAIRES|CERTIFICAT (?:DE L.)?ART(?:ICLE)?\.? ?20|VIE DE LA COPROPRI/i.test(t);
     let lu;
     try {
-      lu = await A.ocr.lirePdf(fichier, { etape: (m) => { statut.textContent = m; }, assez, effacerCadres: true });
+      lu = await A.ocr.lirePdf(fichier, { etape: (m) => { statut.textContent = m; }, assez, effacerCadres: true, lignes: E.texteDesItems });
     } catch (e) {
       overlay.remove();
       return ui.toast('Lecture impossible : ' + e.message, 'error');

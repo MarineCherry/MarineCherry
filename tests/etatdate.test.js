@@ -84,3 +84,32 @@ test('état daté : une ligne mal lue est corrigée d\'après le total du syndic
   assert.deepStrictEqual([r.p2.a1, r.p2.totalCalcule], [10.53, 10.53]);
   assert.ok(r.avertissements.some((a) => /corrigée à 10,53/.test(a)));
 });
+
+test('pré-état daté (PDF texte) : mots recollés, montants décalés rattachés, 4ème partie, accents', () => {
+  const it = (str, x, y, w) => ({ str, x, y, w: w === undefined ? str.length * 5 : w });
+  const items = [
+    it('PRE', 200, 800, 15), it('-', 216, 800, 3), it('ETAT DATE', 220, 800, 45),
+    it('1', 60, 760, 5), it('PARTIE', 70, 760), it(':', 110, 760),
+    it('SOMMES DUES PAR LE C', 100, 745, 100), it('OPROPRIETAIRE CEDANT', 200, 745, 100),
+    it('POUR LES LOTS OBJETS DE LA FUTURE MUTATION', 100, 733, 200),
+    it('- Dans le budget prévisionnel ( D. art. 5. 1° a ) .....', 100, 700), it('7791,51', 530, 702, 33),
+    it('6 - des honoraires du syndic afférents à ses prestations pour', 70, 660), it('250,00', 530, 653, 27),
+    it('l’établissement du présent document', 70, 646),
+    it('TOTAL ( A + B )', 70, 600), it('8041,51', 530, 601.5, 33),
+    it('2', 60, 560, 5), it('PARTIE :', 70, 560),
+    it('SOMMES DONT LE SYNDICAT POURRAIT ETRE DEBITEUR A L’EGARD DU', 100, 545, 300),
+    it('COPROPRIETAIRE CEDANT POUR LES LOTS OBJETS DE LA FUTURE MUTATION', 100, 533, 320),
+    it('A1 - avances constituant la réserve (D. art. 35.1°)……', 80, 500), it('233,51', 530, 500, 30),
+    it('TOTAL ( A + B + C )', 80, 470), it('233,51', 530, 470, 30),
+    it('4', 60, 300, 5), it('PARTIE :', 70, 300), it('INFORMATIONS DIVERSES', 100, 285),
+    it('- Etat global des impayés de charges au sein de la copropriété', 70, 260), it('Montant', 300, 240), it('360157,08', 530, 228, 50),
+  ];
+  const t = E.texteDesItems(items);
+  assert.match(t, /SOMMES DUES PAR LE COPROPRIETAIRE CEDANT/);
+  const r = E.lire(t);
+  assert.strictEqual(r.type, 'pre');
+  assert.deepStrictEqual([r.p1.budget, r.p1.honoraires, r.p1.totalCalcule, r.p2.a1, r.alur.impayesSyndicat], [7791.51, 250, 8041.51, 233.51, 360157.08]);
+  const txt = E.texte(E.blocs(r));
+  assert.match(txt, /2ème Partie : Sommes dont le syndicat pourrait être débiteur à l'égard du copropriétaire cédant pour les lots objets de la future mutation :/);
+  assert.doesNotMatch(txt, /fonds travaux/); // rubrique absente du formulaire : omise
+});

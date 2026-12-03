@@ -137,7 +137,8 @@
     let scannees = 0;
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
-      const t = texteDePage((await page.getTextContent()).items);
+      const items = (await page.getTextContent()).items;
+      const t = o.lignes ? o.lignes(items.map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width }))) : texteDePage(items);
       if (t.replace(/\s/g, '').length > 80) {
         etape('Lecture de la page ' + n + ' sur ' + pdf.numPages + '…');
         texte += t + '\n';
