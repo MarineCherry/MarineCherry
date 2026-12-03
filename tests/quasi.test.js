@@ -350,3 +350,17 @@ test('Succession : autre actif (parts de SCPI) avec les comptes, droits de succe
   assert.ok(t.includes('Et que les autres actifs financiers se composaient au décès des éléments suivants :\n\n- 100 parts de la SCPI EXEMPLE, d\'une valeur au jour du décès de L(8 000,00 €),\n\nCi, 8 000,00 €'));
   assert.strictEqual(Q.classer({ libelle: 'A SIE AVIGNON DROITS SSION M. DURAND', debit: 1500 }, 'succession').nature, 'droits');
 });
+
+test('Déclaration : compte titres et PEA (« d\'un compte titre numéro … »), contrôle du total par banque', () => {
+  const T = 'ACTIF DE COMMUNAUTE 2) A LA BANQUE POSTALE Successions, agence de LA SOURCE, (45900), 1, rue Branly : '
+    + '- En compte-joint, le compte numéro 0405974R029, d\'un solde créditeur, au jour du décès, de DIX MILLE EUROS (10 000,00 €), Ci, ....... 10 000,00 € '
+    + '- en compte joint, d\'un compte titre numéro 3H29005974001, d\'un montant total, au jour du décès, de NEUF MILLE EUROS (9 000,00 €), Ci, ....... 9 000,00 € '
+    + '- Au nom du défunt, d\'un plan épargne en actions numéro 3H290405974051, d\'un montant total, au jour du décès, de MILLE EUROS (1 000,00 €), Ci, ....... 1 000,00 € '
+    + 'Soit un montant total auprès de LA BANQUE POSTALE Successions, de VINGT ET UN MILLE EUROS (21 000,00 €). Soit un actif brut de communauté';
+  const r = Q.lireDDS(T);
+  assert.deepStrictEqual(r.comptes.map((c) => [c.type, c.titulaire, c.montant, c.formule]), [
+    ['compte', 'joint', 10000, 'solde'], ['compte titre', 'joint', 9000, 'total'], ['plan épargne en actions', 'defunt', 1000, 'total']]);
+  // 20 000 lus pour 21 000 annoncés : alerte.
+  assert.ok(r.avertissements.some((a) => /un compte n'a pas été lu/.test(a)));
+  assert.ok(r.avertissements.some((a) => /Compte titres ou PEA/.test(a)));
+});

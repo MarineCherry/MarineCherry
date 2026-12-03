@@ -245,7 +245,8 @@
         let bloc = zone.slice(tt.fin, k + 1 < tetes.length ? tetes[k + 1].index : zone.length);
         const coupe = /\s\d+\)\s*(?:La|Le|Les|L')\s/.exec(bloc);
         if (coupe) bloc = bloc.slice(0, coupe.index);
-        const reCompte = /-\s*(Au nom du (D[ÉE]FUNT|CONJOINT)|Au nom de\s+[^,]+|En compte-joint|En indivision|Au nom des deux [ée]poux)\s*,\s*(?:le|la|l')\s*(.+?)\s+num[ée]ro\s+([^,]+?)\s*,(.*?)\(([\d\s.]+,\d{2})\s*€\)(?=(.{0,60}))/gi;
+        // « - Au nom du DEFUNT, le Livret A numéro … », « - en compte joint, d'un compte titre numéro … ».
+        const reCompte = /-\s*(Au nom du (D[ÉE]FUNT|CONJOINT)|Au nom de\s+[^,]+|En compte[- ]joint|En indivision|Au nom des deux [ée]poux)\s*,\s*(?:le|la|l'|d'une?|une?)\s*(.+?)\s+num[ée]ro\s+([^,]+?)\s*,(.*?)\(([\d\s.]+,\d{2})\s*€\)(?=(.{0,60}))/gi;
         let c;
         while ((c = reCompte.exec(bloc))) {
           const tit = /CONJOINT/i.test(c[1]) ? 'conjoint' : /joint|deux|indivision/i.test(c[1]) ? 'joint' : 'defunt';
@@ -254,11 +255,20 @@
           res.comptes.push({
             etablissement: tt.etab, agence: tt.agence, titulaire: tit, type: c[3].replace(/\s+/g, ' ').trim(), numero: c[4].replace(/\s+/g, ''),
             montant: montant(c[6]), section: sec.code, part: qp ? qp[1] : '', indivision: /indivision/i.test(c[1]),
-            formule: /capital et int[ée]r[êe]ts/i.test(c[5]) ? 'capital' : /solde cr[ée]diteur/i.test(c[5]) ? 'solde' : '',
+            formule: /capital et int[ée]r[êe]ts/i.test(c[5]) ? 'capital' : /solde cr[ée]diteur/i.test(c[5]) ? 'solde' : /montant total/i.test(c[5]) ? 'total' : '',
+            titres: /titres?|actions|PEA|valeurs mobili/i.test(c[3]),
           });
+        }
+        // Contrôle : somme des comptes lus / « Soit un montant total auprès de … (116 653,39 €) ».
+        const tot = /Soit un montant total aupr[èe]s de[^(]{0,300}\(([\d\s.]+,\d{2})\s*€\)/i.exec(bloc);
+        if (tot) {
+          const lus = res.comptes.filter((x) => x.etablissement === tt.etab && x.section === sec.code).reduce((t, x) => t + (x.montant || 0), 0);
+          const attendu = montant(tot[1]);
+          if (attendu !== null && Math.abs(lus - attendu) > 0.01) res.avertissements.push(tt.etab + ' : les comptes lus totalisent ' + lus.toFixed(2).replace('.', ',') + ' €, la déclaration indique ' + tot[1].trim() + ' € : un compte n\'a pas été lu, ajoutez-le à la main.');
         }
       });
     });
+    if (res.comptes.some((c) => c.titres)) res.avertissements.push('Compte titres ou PEA repris de la déclaration : ce sont des valeurs mobilières ; ne les retenez dans l\'assiette du quasi-usufruit que s\'ils ont été liquidés (sinon décochez-les).');
     if (!res.comptes.length) res.avertissements.push('Aucun compte bancaire trouvé dans la déclaration : saisissez-les à la main.');
     if (!res.regime) res.avertissements.push('Régime matrimonial non trouvé : à indiquer.');
     if (!res.option) res.avertissements.push('Option du conjoint non trouvée : à indiquer.');
@@ -515,7 +525,7 @@
           const designation = /^compte/i.test(type) ? 'le ' + type.charAt(0).toLowerCase() + type.slice(1) : 'le ' + type;
           const qp = x.groupe === 'indivis' && x.part < 1 ? (x.partTexte || fmtFraction(x.part)) : '';
           B.push({ type: 'p', texte: '- ' + (TITULAIRES[c.titulaire] || TITULAIRES.defunt) + ', ' + designation + (c.numero ? ' numéro ' + c.numero : '') + ', '
-            + ((c.formule ? c.formule === 'capital' : estLivret(type)) ? 'd\'un montant en capital et intérêts' : 'd\'un solde créditeur') + ', au jour du décès, de ' + lettres(x.montant)
+            + (c.formule === 'total' ? 'd\'un montant total' : (c.formule ? c.formule === 'capital' : estLivret(type)) ? 'd\'un montant en capital et intérêts' : 'd\'un solde créditeur') + ', au jour du décès, de ' + lettres(x.montant)
             + (qp ? ', dont ' + (FRACTIONS_LETTRES[qp] || qp) + ' (' + qp + ') appartenant à la succession, soit la somme de ' + lettres(x.demembre) : '') + ',' });
           B.push({ type: 'p', texte: 'Ci, ' + euros(qp ? x.demembre : x.montant), droite: true });
         });
