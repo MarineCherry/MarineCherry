@@ -216,5 +216,44 @@
   // Texte brut (copie sans mise en forme).
   const texte = (bs) => bs.map((b) => (b.type === 'vide' ? '' : b.type === 'puce' ? '• ' + b.texte : b.type === 'tiret' ? '    - ' + b.texte : b.texte)).join('\n');
 
-  return { detecter, lire, lireCourbi, lireNota, blocs, blocsCourbi, blocsNota, texte, lignes };
+  /* ---------- Points d'alerte ---------- */
+  // Statut : 'alerte' (présent), 'verifier' (mentionné sans certitude), 'non' (absent), '' (non renseigné).
+  const nonOuVide = (v) => !net(v) || /^(non|-|n[ée]ant|aucune?)\.?$/i.test(net(v));
+  function alertes(lu) {
+    const out = [];
+    const ajouter = (cle, libelle, statut, detail) => out.push({ cle, libelle, statut, detail: net(detail || '') });
+    if (!lu || !lu.type) return out;
+    if (lu.type === 'courbi') {
+      const lignes = (lu.rubriques || []).flatMap((r) => r.lignes || []);
+      const val = (re) => { const l = lignes.find((x) => re.test(x.libelle)); return l ? l.valeur : null; };
+      const oui = (v) => v !== null && !nonOuVide(v) && !/^non\b/i.test(net(v));
+      const dpu = val(/^Droit de pr[ée]emption urbain/i);
+      ajouter('dpuRenforce', 'Droit de préemption urbain renforcé', dpu === null ? '' : /renforc/i.test(dpu) ? 'alerte' : 'non', dpu ? 'DPU : ' + dpu : '');
+      const safer = val(/^S\.?A\.?F\.?E\.?R/i);
+      ajouter('safer', 'Droit de préemption SAFER', safer === null ? '' : oui(safer) ? 'alerte' : 'non', safer && oui(safer) ? safer : '');
+      const er = val(/^Emplacement r[ée]serv[ée]/i);
+      ajouter('er', 'Emplacement réservé', er === null ? '' : oui(er) ? (/jouxte|proximit|limite/i.test(er) ? 'verifier' : 'alerte') : 'non', oui(er) ? er : '');
+      const peb = val(/exposition aux bruits|\(PEB\)/i);
+      ajouter('peb', 'Plan d\'exposition au bruit (PEB)', peb === null ? '' : oui(peb) ? 'alerte' : 'non', oui(peb) ? peb : '');
+      const deb = val(/d[ée]broussaillement/i);
+      ajouter('debroussaillement', 'Obligation légale de débroussaillement', deb === null ? '' : oui(deb) ? 'alerte' : 'non', oui(deb) ? deb : '');
+      return out;
+    }
+    // Nota Risques Urba : on cherche dans les rubriques de la synthèse.
+    const rubs = lu.rubriques || [];
+    const texteDe = (re) => rubs.filter((r) => re.test(r.titre)).map((r) => [r.intro].concat(r.points).join(' ')).join(' ');
+    const tout = rubs.map((r) => r.titre + ' ' + r.intro + ' ' + r.points.join(' ')).join(' ');
+    const point = (re) => (rubs.flatMap((r) => r.points).find((p) => re.test(p)) || '').replace(/^-\s*/, '');
+    const pre = texteDe(/PR[ÉE]EMPTION/i);
+    ajouter('dpuRenforce', 'Droit de préemption urbain renforcé', /renforc/i.test(pre) ? 'alerte' : pre ? 'non' : 'non', point(/pr[ée]emption urbain/i));
+    ajouter('safer', 'Droit de préemption SAFER', /SAFER/i.test(tout) ? 'alerte' : 'non', point(/SAFER/i));
+    const er = texteDe(/EMPLACEMENTS? R[ÉE]SERV/i);
+    ajouter('er', 'Emplacement réservé', er ? (/ne permettent pas.{0,40}identifier/i.test(er) ? 'verifier' : 'alerte') : 'non', er ? point(/emplacement r[ée]serv/i) || er : '');
+    ajouter('peb', 'Plan d\'exposition au bruit (PEB)', /exposition au(?:x)? bruits?|\bPEB\b/i.test(tout) ? 'alerte' : 'non', point(/bruit|PEB/i));
+    const deb = point(/d[ée]broussaillement/i);
+    ajouter('debroussaillement', 'Obligation légale de débroussaillement', deb ? (/informatif/i.test(deb) && !/p[ée]rim[èe]tre/i.test(deb) ? 'verifier' : 'alerte') : 'non', deb);
+    return out;
+  }
+
+  return { alertes, detecter, lire, lireCourbi, lireNota, blocs, blocsCourbi, blocsNota, texte, lignes };
 });

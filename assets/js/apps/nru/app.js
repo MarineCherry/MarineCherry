@@ -107,11 +107,25 @@
   }
   const f = (label, control, opts) => ui.field(label, control, opts);
 
+  const STATUTS = {
+    alerte: { texte: 'ALERTE', kind: 'warn' },
+    verifier: { texte: 'À vérifier', kind: 'info' },
+    non: { texte: 'Non', kind: 'ok' },
+    '': { texte: 'Non indiqué', kind: 'info' },
+  };
   function aside(ctx) {
     const lu = ctx.state.lu;
-    return ui.card('En un coup d\'œil', h('ul', { class: 'aside-list' },
-      h('li', null, h('span', null, 'Note'), h('strong', null, lu && lu.type ? TYPES[lu.type] : '—')),
-      h('li', null, h('span', null, 'Rubriques lues'), h('strong', null, lu ? String((lu.rubriques || []).length) : '—'))), { className: 'aside-card' });
+    const al = E.alertes(lu);
+    const nb = al.filter((x) => x.statut === 'alerte').length;
+    return h('div', { class: 'stack' },
+      ui.card('Points d\'alerte', lu && lu.type ? h('div', { class: 'stack-sm' },
+        h('p', { class: 'small' }, nb ? h('strong', { class: 'nru-alerte-nb' }, nb + ' alerte' + (nb > 1 ? 's' : '')) : 'Aucune alerte sur ces points.'),
+        h('ul', { class: 'nru-alertes' }, al.map((x) => h('li', { class: 'nru-alerte-' + (x.statut || 'vide') },
+          h('div', { class: 'nru-alerte-tete' }, h('span', null, x.libelle), ui.badge(x.statut === 'non', STATUTS[x.statut].texte, STATUTS[x.statut].kind)),
+          x.detail && x.statut !== 'non' ? h('p', { class: 'small muted' }, x.detail.length > 160 ? x.detail.slice(0, 160) + '…' : x.detail) : null)))) : h('p', { class: 'small muted' }, 'Lisez une note pour voir les points d\'alerte.'), { className: 'aside-card' }),
+      ui.card('En un coup d\'œil', h('ul', { class: 'aside-list' },
+        h('li', null, h('span', null, 'Note'), h('strong', null, lu && lu.type ? TYPES[lu.type] : '—')),
+        h('li', null, h('span', null, 'Rubriques lues'), h('strong', null, lu ? String((lu.rubriques || []).length) : '—'))), { className: 'aside-card' }));
   }
 
   function print(ctx) {

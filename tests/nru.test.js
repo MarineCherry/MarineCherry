@@ -80,3 +80,18 @@ test('NRU : note non reconnue', () => {
   assert.strictEqual(lu.type, null);
   assert.deepStrictEqual(N.blocs(lu), []);
 });
+
+test('NRU : points d\'alerte (DPU renforcé, SAFER, emplacement réservé, PEB, débroussaillement)', () => {
+  const statut = (al) => Object.fromEntries(al.map((x) => [x.cle, x.statut]));
+  const courbi = { type: 'courbi', rubriques: [
+    { numero: 2, lignes: [{ libelle: 'Droit de préemption urbain (DPU)', valeur: 'Oui / renforcé' }, { libelle: 'S.A.F.E.R.', valeur: 'Non' }] },
+    { numero: 3, lignes: [{ libelle: 'Emplacement réservé (ER)', valeur: 'Le bien jouxte un emplacement réservé n° V5' }] },
+    { numero: 7, lignes: [{ libelle: 'Plan d’exposition aux bruits (PEB)', valeur: 'Oui / PEB Orange-Caritat (zone C)' }, { libelle: 'Obligation légale de débroussaillement', valeur: 'Non' }] },
+  ] };
+  assert.deepStrictEqual(statut(N.alertes(courbi)), { dpuRenforce: 'alerte', safer: 'non', er: 'verifier', peb: 'alerte', debroussaillement: 'non' });
+  const nota = { type: 'nota', rubriques: [
+    { titre: 'DROIT DE PRÉEMPTION', intro: 'L\'unité foncière est dans le périmètre de :', points: ['- Droit de préemption SAFER : au bénéfice de la SAFER'] },
+    { titre: 'PRESCRIPTIONS PARTICULIÈRES', intro: 'L\'unité foncière est située dans :', points: ['- Débroussaillement : Périmètre de l\'obligation légale de débroussaillement'] },
+  ] };
+  assert.deepStrictEqual(statut(N.alertes(nota)), { dpuRenforce: 'non', safer: 'alerte', er: 'non', peb: 'non', debroussaillement: 'alerte' });
+});
