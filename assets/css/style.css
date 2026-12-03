@@ -1369,3 +1369,9 @@ td .pos { color: #2f7d5b; }
 .qu-titres ul { margin: 6px 0; padding-left: 18px; }
 .qu-titres p { margin: 4px 0 0; }
 .qu-titres-aside { margin: 8px 0 0; }
+
+/* Glisser-déposer d'un document dans un outil */
+.depot-voile { position: fixed; inset: 0; z-index: 900; display: none; align-items: center; justify-content: center; background: rgba(20, 40, 70, 0.18); pointer-events: none; padding: 16px; }
+.depot-voile.actif { display: flex; }
+.depot-voile-cadre { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 36px; border: 2px dashed var(--primary); border-radius: 18px; background: var(--surface, #fff); color: var(--ink, #1d1d1f); box-shadow: 0 10px 40px rgba(0,0,0,.15); text-align: center; }
+.depot-voile-cadre span { font-size: 13px; color: var(--ink-2, #555); }
