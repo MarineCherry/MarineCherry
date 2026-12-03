@@ -268,7 +268,6 @@
         }
       });
     });
-    if (res.comptes.some((c) => c.titres)) res.avertissements.push('Compte titres ou PEA repris de la déclaration : ce sont des valeurs mobilières ; ne les retenez dans l\'assiette du quasi-usufruit que s\'ils ont été liquidés (sinon décochez-les).');
     if (!res.comptes.length) res.avertissements.push('Aucun compte bancaire trouvé dans la déclaration : saisissez-les à la main.');
     if (!res.regime) res.avertissements.push('Régime matrimonial non trouvé : à indiquer.');
     if (!res.option) res.avertissements.push('Option du conjoint non trouvée : à indiquer.');

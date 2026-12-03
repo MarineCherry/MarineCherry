@@ -219,7 +219,9 @@
     }
     if (lu.heritiers.length && s.nus.every((x) => !x.nom)) s.nus = lu.heritiers.map((x) => Object.assign(nouveauNu(), { nom: x.nom, part: x.part }));
     // Comptes : origine d'après la section de la déclaration (actif de communauté ou biens propres).
-    s.actif = lu.comptes.map((c) => nouvelActif(s, {
+    // Comptes titres et PEA : valeurs mobilières, jamais dans l'assiette du quasi-usufruit (signalés à part).
+    s.titresExclus = lu.comptes.filter((c) => c.titres).map((c) => ({ etablissement: c.etablissement, titulaire: c.titulaire, type: c.type, numero: c.numero, montant: c.montant }));
+    s.actif = lu.comptes.filter((c) => !c.titres).map((c) => nouvelActif(s, {
       etablissement: c.etablissement, agence: c.agence, titulaire: c.indivision ? 'indivision' : c.titulaire, type: c.type, numero: c.numero, montant: c.montant, formule: c.formule || '',
       propriete: c.section === 'communaute' ? 'commun' : c.part || c.titulaire === 'joint' ? 'indivis' : c.titulaire === 'conjoint' ? 'conjoint' : 'propre',
       part: c.section !== 'communaute' && (c.part || c.titulaire === 'joint') ? c.part || '1/2' : '',
@@ -227,7 +229,8 @@
     s.dds = { fichier: fichier.name, avertissements: lu.avertissements };
     ctx.render();
     ctx.changed();
-    ui.toast(lu.comptes.length + ' compte' + (lu.comptes.length > 1 ? 's' : '') + ' repris de la déclaration. Vérifiez le régime, l\'option et les origines.');
+    const nb = s.actif.length;
+    ui.toast(nb + ' compte' + (nb > 1 ? 's' : '') + ' repris de la déclaration' + (s.titresExclus.length ? ' ; ' + s.titresExclus.length + ' compte(s) titres / PEA non pris en compte' : '') + '. Vérifiez le régime, l\'option et les origines.');
   }
 
   /* ---------- Onglet « Calcul » ---------- */
@@ -337,6 +340,7 @@
       })),
       f('Retenu', ui.yesNo(x.soumis, (v) => { x.soumis = v; ctx.render(); ctx.changed(); }, true)))));
     return ui.card('Comptes bancaires au décès', h('div', { class: 'stack-sm' },
+      encartTitres(s),
       h('div', { class: 'qu-import' },
         ui.button(s.dds ? 'Lire une autre déclaration' : 'Lire la déclaration de succession (PDF)', { icon: 'upload', variant: s.dds ? 'soft' : 'primary', onClick: () => importerDDS(ctx) }),
         h('span', { class: 'small muted' }, s.dds ? s.dds.fichier + ' · ' + s.actif.length + ' compte' + (s.actif.length > 1 ? 's' : '') : 'Comptes, régime matrimonial, option du conjoint et héritiers repris de la 2705-SD.')),
@@ -449,14 +453,30 @@
   }
 
   /* ---------- Panneau et impression ---------- */
+  // Encart : valeurs mobilières de la déclaration écartées, avec le fondement.
+  const LIB_TITULAIRE = { defunt: 'au nom du défunt', conjoint: 'au nom du conjoint', joint: 'en compte joint' };
+  function encartTitres(s) {
+    const l = s.titresExclus || [];
+    if (!l.length) return null;
+    const total = l.reduce((t, c) => t + (c.montant || 0), 0);
+    return h('div', { class: 'note note-warn qu-titres' }, ui.icon('alert', 18), h('div', null,
+      h('strong', null, 'Attention : ' + (l.length > 1 ? l.length + ' comptes de valeurs mobilières non pris en compte' : (/PEA|actions/i.test(l[0].type) ? 'un PEA' : 'un compte titres') + ' non pris en compte') + ' (' + fmtEuro(total) + ')'),
+      h('ul', null, l.map((c) => h('li', null, c.type.charAt(0).toUpperCase() + c.type.slice(1) + (c.numero ? ' n° ' + c.numero : '') + ', ' + (LIB_TITULAIRE[c.titulaire] || '') + ' — ' + c.etablissement + ' : ' + fmtEuro(c.montant)))),
+      h('p', { class: 'small' }, 'Fondement : le quasi-usufruit ne porte que sur les choses consomptibles, dont on ne peut faire usage sans les consommer, comme l\'argent (art. 587 C. civ.). Un portefeuille de valeurs mobilières (compte titres, PEA) est une universalité de fait dont le conjoint a l\'usufruit ordinaire : il peut le gérer et en céder les titres, à charge d\'en conserver la substance (Cass. 1re civ., 12 nov. 1998, n° 96-18.041). Il n\'entre donc pas dans l\'assiette de la convention de quasi-usufruit.')));
+  }
+
   function aside(ctx) {
-    return ui.card('En un coup d\'œil', ctx.live((r) => [
+    const titres = encartTitres(ctx.state);
+    const carte = ui.card('En un coup d\'œil', ctx.live((r) => [
       h('ul', { class: 'aside-list' },
         h('li', null, h('span', null, 'Base démembrée'), h('strong', null, fmtEuro(r.brut))),
         h('li', null, h('span', null, 'Retranché'), h('strong', null, '− ' + fmtEuro(r.totalFrais))),
         h('li', null, h('span', null, 'Assiette du quasi-usufruit'), h('strong', null, fmtEuro(r.assietteQU)))),
       ctx.state.operations.some((o) => o.verifier) ? ui.badge(false, ctx.state.operations.filter((o) => o.verifier).length + ' ligne(s) à vérifier') : ui.badge(true, 'Toutes les lignes vérifiées'),
+      (ctx.state.titresExclus || []).length ? h('p', { class: 'small qu-titres-aside' }, ui.badge(false, 'Valeurs mobilières non prises en compte : ' + fmtEuro(ctx.state.titresExclus.reduce((t, c) => t + (c.montant || 0), 0))), ' (voir « Comptes bancaires au décès »)') : null,
     ]), { className: 'aside-card' });
+    void titres;
+    return carte;
   }
   function print(ctx) {
     const s = ctx.state, r = ctx.result;

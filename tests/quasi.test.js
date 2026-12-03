@@ -362,5 +362,5 @@ test('Déclaration : compte titres et PEA (« d\'un compte titre numéro … »)
     ['compte', 'joint', 10000, 'solde'], ['compte titre', 'joint', 9000, 'total'], ['plan épargne en actions', 'defunt', 1000, 'total']]);
   // 20 000 lus pour 21 000 annoncés : alerte.
   assert.ok(r.avertissements.some((a) => /un compte n'a pas été lu/.test(a)));
-  assert.ok(r.avertissements.some((a) => /Compte titres ou PEA/.test(a)));
+  assert.deepStrictEqual(r.comptes.filter((c) => c.titres).map((c) => c.numero), ['3H29005974001', '3H290405974051']);
 });
