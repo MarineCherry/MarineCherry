@@ -135,3 +135,22 @@ test('état daté : date d\'échéance illisible gardée « à vérifier », sé
   assert.match(E.texte(E.blocs(r)), /Date d'exigibilité : à vérifier\tMontant : 40,88/);
   assert.ok(r.avertissements.some((a) => /pas pu être lu/.test(a)));
 });
+
+test('état daté : le texte du syndic est relaté tel quel (intitulés, rubriques, « B/ au syndicat, au titre des honoraires de mutation »)', () => {
+  const T = [
+    '1ÈRE PARTIE :', 'SOMMES DUES PAR LE COPROPRIÉTAIRE CÉDANT POUR LES LOTS OBJETS DE LA MUTATION',
+    'A/ AU SYNDICAT, AU TITRE :', '1 - des provisions exigibles',
+    '- Dans le budget prévisionnel (D. art. 5. 1° a) ................ 9 163,49',
+    '5 - des autres sommes devenues exigibles du fait de la vente',
+    '- prêt (quote-part du vendeur devenue exigible).................',
+    '- autres ( facture(s) privative(s) )',
+    'B/ AU SYNDICAT, AU TITRE DES HONORAIRES DE 380,00', 'MUTATION :',
+    'TOTAL ( A/ + B/ ) 9543,49',
+  ].join('\n');
+  const t = E.texte(E.transcrire(E.lire(T)));
+  assert.match(t, /^« 1ère Partie : Sommes dues par le copropriétaire cédant pour les lots objets de la mutation :/);
+  assert.match(t, /\nA\/ Au syndicat, au titre :\n/);
+  assert.match(t, /\n5 - des autres sommes devenues exigibles du fait de la vente\t\n- prêt \(quote-part du vendeur devenue exigible\)\t\n- autres \(facture\(s\) privative\(s\)\)\t/);
+  assert.match(t, /\nB\/ Au syndicat, au titre des honoraires de mutation\t380,00/);
+  assert.doesNotMatch(t, /À des tiers/);
+});

@@ -224,6 +224,7 @@
       if (res.p3[k].some((e) => !e.date || e.montant === null)) res.avertissements.push('Échéances (' + ({ budget: 'budget prévisionnel', horsBudget: 'hors budget', fondsTravaux: 'fonds de travaux' })[k] + ') : une date ou un montant n\'a pas pu être lu ; complétez-le dans l\'aperçu.');
       if (q.dates.length !== q.montants.length && (q.dates.length || q.montants.length)) res.avertissements.push('Échéances (' + ({ budget: 'budget prévisionnel', horsBudget: 'hors budget', fondsTravaux: 'fonds de travaux' })[k] + ') : ' + q.dates.length + ' date(s) pour ' + q.montants.length + ' montant(s) ; vérifiez.');
     });
+    res.lignes = lignes;
     controler(res);
     return res;
   }
@@ -269,10 +270,12 @@
 
   /* ---------- Mise en forme selon la trame ---------- */
   // Accents perdus dans les intitulés écrits en capitales sans accents.
-  const ACCENTS = { etre: 'être', debiteur: 'débiteur', egard: 'égard', coproprietaire: 'copropriétaire', coproprietaires: 'copropriétaires', cedant: 'cédant', acquereur: 'acquéreur', proprietaire: 'propriétaire', dues: 'dues', dûes: 'dues', dües: 'dues', previsionnel: 'prévisionnel', interesse: 'intéressé' };
+  const ACCENTS = { etre: 'être', debiteur: 'débiteur', egard: 'égard', coproprietaire: 'copropriétaire', coproprietaires: 'copropriétaires', cedant: 'cédant', acquereur: 'acquéreur', proprietaire: 'propriétaire', dues: 'dues', dûes: 'dues', dües: 'dues', previsionnel: 'prévisionnel', interesse: 'intéressé', modalites: 'modalités', crediteur: 'créditeur', anterieur: 'antérieur', percues: 'perçues', depenses: 'dépenses', reserve: 'réserve', impayes: 'impayés', copropriete: 'copropriété', generale: 'générale', decret: 'décret', exigibilite: 'exigibilité', reglement: 'règlement', perçues: 'perçues' };
   const casPhrase = (t) => {
     let s = net(t).toLowerCase().replace(/’/g, '\'').replace(/\s*:\s*$/, '');
-    s = s.replace(/[a-zàâäéèêëîïôöùûüç]+/g, (w) => ACCENTS[w] || w).replace(/\ba (l'|la |le |les )/g, 'à $1');
+    s = s.replace(/[a-zàâäéèêëîïôöùûüç]+/g, (w) => ACCENTS[w] || w).replace(/\ba (l'|la |le |les |des tiers)/g, 'à $1');
+    // Références de textes : « (D. art. 5. 2° a) », « L. art. 18 ».
+    s = s.replace(/\b([dl])\.\s?(art)/g, (m, a, b) => a.toUpperCase() + '. ' + b).replace(/\b(\d)\s+partie\b/g, (m, n) => n + (n === '1' ? 'ère' : 'ème') + ' partie');
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
   const TITRES = {
@@ -375,5 +378,177 @@
     return b.texte || '';
   }).join('\n') + ' »';
 
-  return { texteDesItems, lire, blocs, texte, euros, nombre, montantDeLigne, partieDe };
+  /*
+   * Transcription fidèle : le document du syndic recopié dans son ordre et avec ses intitulés
+   * (titres de parties, rubriques numérotées, sous-lignes, phrases), nettoyé des pointillés et des
+   * parasites de lecture, présenté selon la trame (titres soulignés, tableaux sans bordure, montants à droite).
+   * Les échéances et le tableau des quotes-parts reprennent les valeurs relevées par la lecture structurée.
+   */
+  const MAJ = (t) => { const l = String(t).replace(/[^A-Za-zÀ-ÿ]/g, ''); return l.length >= 4 && l.replace(/[^A-ZÀ-Ý]/g, '').length / l.length > 0.75; };
+  const BRUIT = [
+    /^\d{1,2}$/, /^-?\s*[ivx]+\s*[-–]?$/i, /^partie financiere$/, /^[a-b]\)\s*(?:pre\s*-?\s*)?etat date/, /^(?:ere|eme|e)$/,
+    /^version \d/, /^\(1\)\s*cocher/, /^page \d/, /^mutation de lots de copropriete/, /^informations$/,
+    /^si oui/, /^\(\d\)$/, /^au titre du\b.*\bau titre des\b/, /^budget previsionnel\b.*\bdepenses hors budget/, /^quote.?part appelee/,
+  ];
+  // Début d'une nouvelle ligne logique (sinon la ligne lue continue la précédente).
+  const RE_DEBUT = /^(?:\d+(?:\.\d+)*\s*[-.)–]|\d+\s*[-–]\s|[-–•]\s|[A-C]\s?\d\s*[-–]\s|[A-C]\s*\/|total\b|sous\s*-?\s*total|date d.exig|solution\s*\d|l.acqu[ée]reur|les avances|dans ce cas|le syndic devra|\(en cas|existence d|montant\b|etat global)/i;
+  // Suite d'une rubrique sur la ligne suivante (minuscule, « 5°, 6° … », parenthèse, « A-3) soit … »).
+  const RE_SUITE = /^(?:[a-zàâäéèêëîïôöùûüç(]|\d°|[A-C]\s?-\s?\d\))/;
+  function nettoyer(t) {
+    let l = String(t).replace(/[|❑□■☐✓✔]/g, ' ').replace(/\]\s*$/, '');
+    // Pointillés (ou traits) jusqu'au montant ou à la fin de la ligne.
+    l = l.replace(/\s*(?:[.…·_]{3,}|[-—–_<>=~]{3,}|[.…]\s?[.…]\s?[.…])[\s\S]*?(?=\s-?\d{1,3}(?:[  .]\d{3})*[,.]\d{2}\s*$|$)/, ' ');
+    // Parasites de lecture d'un scan : longues suites de lettres sans espace, « eeeee », « mmeeme ».
+    l = l.replace(RE_MONTANT, ' ').trimEnd();
+    l = l.replace(/(?:\s|[—–-]+)_?[a-z]{22,}.*$/, ' ').replace(/\s*[—–]{2,}\s*$/, ' ').replace(/\s[_<>-]*[cemnor]{4,}(?:\s+[cemnor]+)*\s*$/, ' ');
+    l = l.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+    return net(l.replace(RE_MONTANT, ' ')).replace(/[\s:,-]+$/, (m) => (/:/.test(m) ? ' :' : ''));
+  }
+  const majApresLettre = (t) => t.replace(/^([A-C]\s*\/\s*)([a-zàâéèêç])/, (m, a, b) => a.replace(/\s+/g, '') + ' ' + b.toUpperCase()).replace(/^([a-c])\s*\//, (m, a) => a.toUpperCase() + '/');
+  /*
+   * Libellés du formulaire réglementaire (CSN / FNAIM), pour corriger la lecture d'un scan : un libellé lu
+   * approximativement (« PrÉVISIONNE] », « @finÉA ») est remplacé par le texte exact du formulaire le plus proche.
+   */
+  const FORMULAIRE = [
+    '1 - des provisions exigibles', '- Dans le budget prévisionnel (D. art. 5. 1° a)', '- Dans les dépenses non comprises dans le budget prévisionnel (D. art. 5. 1° b)',
+    '2 - des charges impayées sur les exercices antérieurs (D. art 5. 1° c)', '3 - des sommes devenues exigibles du fait de la vente',
+    '- mentionnées à l\'article 33 de la loi (D. art. 5. 1° d)', '4 - des avances exigibles (D. art. 5. 1° e)',
+    '4.1. avance constituant la réserve (D. art. 35. 1°)', '4.2. avances, cotisations et provisions (D. art. 35. 4°, 5°, 6° et 7°)',
+    '4.3. avances représentant un emprunt (D. art. 45-1 alinéa 4)', '5 - des cotisations annuelles au fonds de travaux (L. art 14-2 II)',
+    '6 - des autres sommes exigibles du fait de la vente', '- prêt (quote-part du vendeur devenue exigible)', '- autres causes telles que condamnations',
+    '7 - des honoraires du syndic afférents aux prestations demandées par le notaire pour l\'établissement du présent document',
+    'd\'emprunts par certains copropriétaires dont la gestion est assurée par le syndic',
+    'A/ Au syndicat, au titre', 'B/ À des tiers, au titre', 'Au titre', 'A/ Des avances perçues (D. art. 5. 2° a)',
+    'B/ Des provisions sur budget prévisionnel (D. art. 5. 2° b)', 'C/ Du solde créditeur sur l\'exercice antérieur', 'Au syndicat au titre',
+    'A1 - avances constituant la réserve (D. art. 35. 1°)', 'A2 - avances, cotisations et provisions (D. art. 35. 4°, 5°, 6° et 7°)', 'A3 - avances (D. art. 45-1 alinéa 4)',
+    '- provisions encaissées pour les périodes postérieures à la période en cours et rendues exigibles en raison de la déchéance du terme prévue par l\'article 19-2 de la loi du 10 juillet 1965, à l\'égard du copropriétaire cédant',
+    '- Solde créditeur de l\'exercice antérieur approuvé par l\'assemblée générale non imputé sur le compte du vendeur',
+    '1 - de la reconstitution des avances (D. art. 5. 3° a)', '- avances constituant la réserve (D. art. 35. 1°)', '- avances, cotisations et provisions (D. art. 35. 4°, 5°, 6° et 7°)',
+    '- avances (D. art. 45-1 alinéa 4)', '2 - des provisions non encore exigibles', '- dans le budget prévisionnel (D. art. 5. 3° b)', '- dans les dépenses hors budget prévisionnel (D. art. 5. 3° c)',
+    '(En cas de travaux votés, le tableau de la rubrique A6 en deuxième partie devra être impérativement complété)',
+    'Les avances sont, conformément à l\'article 45-1 du Décret du 17 mars 1967 modifié, remboursables. En conséquence, le syndic devra préciser les modalités à retenir par les parties au terme de l\'acte. La solution retenue par le syndic est la suivante :',
+    'L\'acquéreur rembourse directement le vendeur des avances portées à la première partie (sous 4-1, 4-2 et 4-3) et à la seconde partie (sous A-1, A-2, A-3) soit globalement la somme de',
+    'L\'acquéreur verse entre les mains du syndic le montant desdites avances représentant globalement la somme de',
+  ];
+  const trigrammes = (t) => { const x = ' ' + sa(t).replace(/[^a-z0-9]+/g, ' ').trim() + ' '; const g = new Map(); for (let i = 0; i < x.length - 2; i++) { const k = x.slice(i, i + 3); g.set(k, (g.get(k) || 0) + 1); } return g; };
+  const GRAM = FORMULAIRE.map((f) => ({ f, g: trigrammes(f) }));
+  function corrigerOcr(lib) {
+    const g = trigrammes(lib);
+    let best = null, bs = 0;
+    GRAM.forEach((x) => {
+      let inter = 0, na = 0, nb = 0;
+      g.forEach((v, k) => { na += v; inter += Math.min(v, x.g.get(k) || 0); });
+      x.g.forEach((v) => { nb += v; });
+      const d = (2 * inter) / (na + nb || 1);
+      if (d > bs) { bs = d; best = x.f; }
+    });
+    return bs >= 0.72 ? best : lib;
+  }
+  function transcrire(res, opts) {
+    const ocr = !!(opts && opts.ocr);
+    const L = res.lignes || [];
+    const debut = L.findIndex((l) => partieDe(l) === 'p1');
+    if (debut < 0) return [];
+    // Lignes logiques : une rubrique sur plusieurs lignes est réunie ; le montant est celui qui la termine.
+    const log = [];
+    for (let i = debut; i < L.length; i++) {
+      const brut = L[i], s = sa(brut);
+      if (RE_FIN.test(s) || (res.type === 'etat' && /^annexe a la/.test(s)) || /^b\s*\/\s*procedures|autres renseignements susceptibles|renseignements sur la copropriete/.test(s)) break;
+      if (BRUIT.some((re) => re.test(s))) continue;
+      const m = montantDeLigne(brut.replace(/\d{2}\/\d{2}\/\d{4}/g, ' '));
+      const precedent = log[log.length - 1];
+      // Phrase de remboursement des avances : continue jusqu'à la somme.
+      const phraseAvances = precedent && /^l.acqu[ée]reur/i.test(net(precedent.texte)) && precedent.montant === null && !/^(?:dans ce cas|solution|le syndic|l.acqu[ée]reur|\(\d\))/i.test(net(brut));
+      // Titre en capitales sur deux lignes (« B/ AU SYNDICAT, AU TITRE DES HONORAIRES DE » + « MUTATION : »).
+      const titreSuite = precedent && MAJ(precedent.texte) && MAJ(brut) && !/:\s*$/.test(nettoyer(precedent.texte)) && !partieDe(brut) && !partieDe(precedent.texte) && !RE_DEBUT.test(net(brut)) && net(brut).length < 60 && /^[A-C]\s*\//.test(net(precedent.texte));
+      const suite = titreSuite || phraseAvances || (precedent && !MAJ(precedent.texte) && RE_SUITE.test(net(brut)) && !RE_DEBUT.test(net(brut)) && !/:\s*$/.test(precedent.texte));
+      const nouvelle = !suite && (!precedent || partieDe(brut) || MAJ(brut) || RE_DEBUT.test(net(brut)) || precedent.montant !== null || MAJ(precedent.texte) || /:\s*$/.test(precedent.texte));
+      if (nouvelle) log.push({ texte: brut, montant: m, brut: [brut] });
+      else { precedent.texte += ' ' + brut; precedent.brut.push(brut); if (m !== null) precedent.montant = m; }
+    }
+    const B = [];
+    let table = null, partie = null, sousEch = null, echFait = {}, annexeFaite = false;
+    const ajouterLigne = (libelle, montant, opts) => {
+      if (!table) { table = { type: 'tableau', lignes: [] }; B.push(table); }
+      if (ocr && !(opts && opts.montantTexte) && !/^date d.exig/i.test(libelle)) libelle = corrigerOcr(libelle);
+      table.lignes.push(Object.assign({ libelle, montant: montant === null || montant === undefined ? '' : euros(montant) }, opts || {}));
+    };
+    const fin = () => { table = null; };
+    const echeances = (k) => {
+      if (echFait[k]) return;
+      echFait[k] = true;
+      (res.p3[k] || []).forEach((e) => ajouterLigne('Date d\'exigibilité : ' + (e.date || 'à vérifier') + (/[A-Za-zÀ-ÿ]{3,}/.test(e.libelle || '') ? ' (' + e.libelle.replace(/[|_<>—]+/g, ' ').replace(/\s+/g, ' ').trim() + ')' : ''), null, { montantTexte: 'Montant : ' + (e.montant === null ? 'à vérifier' : euros(e.montant)) }));
+    };
+    const solution = res.modalites.solution;
+    let solutionCourante = 0;
+    for (let k = 0; k < log.length; k++) {
+      const x = log[k], s = sa(x.texte);
+      const np = partieDe(x.texte);
+      if (np && /^p[123]$/.test(np)) {
+        fin(); partie = np;
+        // Intitulé : les lignes en capitales qui suivent.
+        let tit = nettoyer(x.texte.replace(/^.*?partie\s*:?\s*/i, ''));
+        while (k + 1 < log.length && MAJ(log[k + 1].texte) && !/^(?:a|b|c)\s*\/|^au (?:syndicat|titre)|^a des tiers/i.test(net(log[k + 1].texte)) && log[k + 1].montant === null) tit += ' ' + nettoyer(log[++k].texte);
+        B.push({ type: 'partie', rang: RANG[np], texte: casPhrase(tit || TITRES[np]).replace(/\bd[ûü]es\b/i, 'dues') });
+        continue;
+      }
+      if (np === 'modalites') { fin(); partie = 'modalites'; B.push({ type: 'sousTitre', texte: casPhrase(nettoyer(x.texte)) + ' :' }); continue; }
+      if (np === 'alur' && /partie/.test(s)) {
+        fin(); partie = 'alur';
+        let tit = nettoyer(x.texte.replace(/^.*?partie\s*:?\s*/i, ''));
+        while (k + 1 < log.length && MAJ(log[k + 1].texte) && log[k + 1].montant === null && !tit) tit = nettoyer(log[++k].texte);
+        B.push({ type: 'partie', rang: ['4', 'ème'], texte: casPhrase(tit || 'Informations diverses') });
+        continue;
+      }
+      if (np === 'annexe' || partie === 'annexe') {
+        partie = 'annexe';
+        if (/^annexe/.test(s) || /quote.?part pour les lots|quote.?part de charges/.test(s)) { fin(); B.push({ type: 'sousTitre', texte: casPhrase(nettoyer(x.texte)) + ' :' }); continue; }
+        if (/exercice/.test(s)) {
+          if (!annexeFaite && res.annexe.length) { fin(); annexeFaite = true; B.push({ type: 'grille', entete: [['', 'Au titre du budget prévisionnel', 'Au titre des dépenses hors budget'], ['', 'Quote-part appelée', 'Quote-part réelle', 'Quote-part appelée', 'Quote-part réelle']], lignes: res.annexe.map((a) => ['Exercice (' + a.exercice + ')'].concat(a.valeurs.slice(0, 4).map(euros))) }); }
+          continue;
+        }
+      }
+      // Avances : seule la solution retenue par le syndic est relatée.
+      if (partie === 'modalites') {
+        const sol = /^solution\s*(\d)/.exec(s);
+        if (sol) { solutionCourante = +sol[1]; continue; }
+        if (/rembourse directement le vendeur/.test(s)) solutionCourante = 1;
+        else if (/verse entre les mains du syndic/.test(s)) solutionCourante = 2;
+        if (solutionCourante && solutionCourante !== solution) continue;
+        if (/^dans ce cas|^le syndic devra alors/.test(s)) continue;
+        if (solutionCourante === solution) { ajouterLigne(nettoyer(x.texte), res.modalites.montant); solutionCourante = -1; continue; }
+        if (solutionCourante === -1) continue;
+        fin(); B.push({ type: 'p', texte: ocr ? corrigerOcr(nettoyer(x.texte)) : nettoyer(x.texte) });
+        continue;
+      }
+      // Échéances : valeurs relevées (lecture par lignes ou par colonnes).
+      if (partie === 'p3') {
+        if (/dans le budget previsionnel/.test(s)) { sousEch = 'budget'; ajouterLigne(nettoyer(x.texte), null, { sousTitre: true }); continue; }
+        if (/hors budget/.test(s)) { sousEch = 'horsBudget'; ajouterLigne(nettoyer(x.texte), null, { sousTitre: true }); continue; }
+        if (/date d.exig|^\d{2}\/\d{2}\/\d{4}|^montant\b/.test(s)) { if (sousEch) echeances(sousEch); continue; }
+        if (/^\(en cas de travaux/.test(s)) { ajouterLigne(nettoyer(x.texte), null); continue; }
+      }
+      if (partie === 'alur' && /^(?:existence d.(?:un|une) (?:impaye|dette)|oui|non)\b/.test(s) && x.montant === null) continue;
+      let lib = nettoyer(x.texte);
+      if (partie === 'alur') lib = lib.replace(/\s+(?:oui|non)(?:\s+(?:oui|non))?\s*$/i, '');
+      if (!lib && x.montant === null) continue;
+      // Titre de rubrique (A/, B/, AU SYNDICAT…) : souligné ; avec un montant, ligne du tableau en gras.
+      if ((MAJ(x.texte) || /^[a-c]\s*\//.test(s)) && !/^total|^sous\s*-?\s*total/.test(s)) {
+        if (x.montant !== null) { ajouterLigne(majApresLettre(casPhrase(lib)), x.montant, { gras: true }); continue; }
+        fin(); B.push({ type: 'sousTitre', texte: majApresLettre(casPhrase(ocr ? corrigerOcr(lib) : lib)) + (/:\s*$/.test(lib) ? ' :' : '') });
+        continue;
+      }
+      if (/^sous\s*-?\s*total/.test(s) && x.montant === null) { ajouterLigne('SOUS-TOTAL', null); continue; }
+      ajouterLigne(/^total|^sous\s*-?\s*total/.test(s) ? lib.toUpperCase().replace(/^SOUS\s*-\s*TOTAL/, 'SOUS-TOTAL') : lib, x.montant, /^total/.test(s) ? { gras: true } : undefined);
+    }
+    // Totaux recalculés : le total relaté est celui du calcul quand le syndic s'est trompé.
+    B.forEach((b) => (b.lignes || []).forEach((l) => {
+      if (/^total\s*\(\s*a\s*\/?\s*\+\s*b\s*\/?\s*\)$/i.test(l.libelle) && res.p1.totalCalcule !== undefined) l.montant = euros(res.p1.totalCalcule);
+      if (/^total\s*\(\s*a\s*\+\s*b\s*\+\s*c\s*\)$/i.test(l.libelle) && res.p2.totalCalcule !== undefined) l.montant = euros(res.p2.totalCalcule);
+    }));
+    B.forEach((b) => (b.lignes || []).forEach((l) => { if (l.montantTexte) { l.montant = l.montantTexte; delete l.montantTexte; } }));
+    return B.filter((b) => b.type !== 'tableau' || b.lignes.length);
+  }
+
+  return { transcrire, texteDesItems, lire, blocs, texte, euros, nombre, montantDeLigne, partieDe };
 });

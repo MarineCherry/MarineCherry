@@ -26,7 +26,9 @@
     if (!s.texte) return { lu: null, blocs: [] };
     const lu = E.lire(s.texte);
     if (s.type && s.type !== 'auto') lu.type = s.type;
-    return { lu, blocs: E.blocs(lu) };
+    // Le document du syndic est relaté tel quel ; à défaut (formulaire non reconnu), mise en forme selon la trame.
+    const t = E.transcrire(lu, { ocr: s.scannees > 0 });
+    return { lu, blocs: t.length ? t : E.blocs(lu) };
   };
 
   async function lirePdf(ctx) {
