@@ -80,7 +80,7 @@ test('état daté : montants et format', () => {
 });
 
 test('état daté : une ligne mal lue est corrigée d\'après le total du syndic quand elle est seule', () => {
-  const r = E.lire('2ÈME PARTIE :\nSOMMES DONT LE SYNDICAT POURRAIT ÊTRE DÉBITEUR\nA1- avances constituant la réserve ---- 10,58\nTOTAL (A+B+C) ---- 10,53');
+  const r = E.lire('2ÈME PARTIE :\nSOMMES DONT LE SYNDICAT POURRAIT ÊTRE DÉBITEUR\nA1- avances constituant la réserve ---- 10,58\nTOTAL (A+B+C) ---- 10,53', { ocr: true });
   assert.deepStrictEqual([r.p2.a1, r.p2.totalCalcule], [10.53, 10.53]);
   assert.ok(r.avertissements.some((a) => /corrigée à 10,53/.test(a)));
 });
@@ -153,4 +153,21 @@ test('état daté : le texte du syndic est relaté tel quel (intitulés, rubriqu
   assert.match(t, /\n5 - des autres sommes devenues exigibles du fait de la vente\t\n- prêt \(quote-part du vendeur devenue exigible\)\t\n- autres \(facture\(s\) privative\(s\)\)\t/);
   assert.match(t, /\nB\/ Au syndicat, au titre des honoraires de mutation\t380,00/);
   assert.doesNotMatch(t, /À des tiers/);
+});
+
+test('état daté : en-têtes répétés retirés, totaux propres à chaque partie, solution cochée', () => {
+  const entete = ['IMMEUBLE SIS A : NOM ET ADRESSE DU N° DES LOTS MUTATION', 'RÉSIDENCE LES PINS', 'Date de la demande : 04/12/2026 Délivré par le Syndic :'];
+  const page = (n, l) => ['03/12/2026 Page ' + n].concat(entete, l);
+  const T = [].concat(
+    page(1, ['1ÈRE PARTIE :', 'SOMMES DUES PAR LE COPROPRIÉTAIRE CÉDANT', 'A/ AU SYNDICAT, AU TITRE :', '- Dans le budget prévisionnel (D. art. 5. 1° a) ...... 100,00', 'B/ AU SYNDICAT, AU TITRE DES HONORAIRES DE 380,00', 'MUTATION :', 'TOTAL ( A/ + B/ ) 480,00']),
+    page(2, ['2ÈME PARTIE :', 'SOMMES DONT LE SYNDICAT POURRAIT ÊTRE DÉBITEUR', 'A1 - avances constituant la réserve ...... 50,00', 'TOTAL ( A/ + B/ ) 50,00']),
+    page(3, ['Les avances sont, conformément à l’article 45-1 du Décret du 17 mars 1967 modifié,', 'remboursables.', 'Solution 1 ', 'L’acquéreur rembourse directement le vendeur des', 'avances soit globalement la somme de ...... 50,00', 'Solution 2 ❑', 'L’acquéreur verse entre les mains du syndic le', 'montant desdites avances représentant globalement la somme de ......'])).join('\n');
+  const r = E.lire(T);
+  assert.deepStrictEqual([r.p1.honoraires, r.p1.totalCalcule, r.p2.totalCalcule, r.modalites.solution, r.modalites.cases['1']], [380, 480, 50, 1, 'cochee']);
+  const t = E.texte(E.transcrire(r));
+  assert.doesNotMatch(t, /RÉSIDENCE LES PINS|Date de la demande|Page \d/);
+  assert.match(t, /B\/ Au syndicat, au titre des honoraires de mutation\t380,00\nTOTAL \(A\/ \+ B\/\)\t480,00/);
+  assert.match(t, /A1 - avances constituant la réserve\t50,00\nTOTAL \(A\/ \+ B\/\)\t50,00/);
+  assert.match(t, /L’acquéreur rembourse directement le vendeur des avances soit globalement la somme de\t50,00 »$/);
+  assert.doesNotMatch(t, /verse entre les mains/);
 });

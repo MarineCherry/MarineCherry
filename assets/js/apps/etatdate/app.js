@@ -24,7 +24,7 @@
   const isEmpty = (s) => !s.reference && !s.texte;
   const compute = (s) => {
     if (!s.texte) return { lu: null, blocs: [] };
-    const lu = E.lire(s.texte);
+    const lu = E.lire(s.texte, { ocr: s.scannees > 0 });
     if (s.type && s.type !== 'auto') lu.type = s.type;
     // Le document du syndic est relaté tel quel ; à défaut (formulaire non reconnu), mise en forme selon la trame.
     const t = E.transcrire(lu, { ocr: s.scannees > 0 });
@@ -125,13 +125,26 @@
 
   function aside(ctx) {
     const r = ctx.result.lu;
-    const ligne = (l, v) => h('li', null, h('span', null, l), h('strong', null, v));
-    return ui.card('En un coup d\'œil', r ? h('ul', { class: 'aside-list' },
+    if (!r) return ui.card('En un coup d\'œil', h('p', { class: 'small muted' }, 'Lisez un état daté.'), { className: 'aside-card' });
+    const ligne = (l, v, sous) => h('li', null, h('span', null, l, sous ? h('span', { class: 'small muted', style: { display: 'block' } }, sous) : null), h('strong', null, v));
+    const eur = (x) => (typeof x === 'number' ? E.euros(x) + ' €' : '—');
+    const n = (x) => (typeof x === 'number' ? x : null);
+    // Fonds de roulement : avance constituant la réserve (2ème partie, sinon 1ère ou 3ème).
+    const roulement = [r.p2.a1, r.p1.av1, r.p3.r1].map(n).find((x) => x !== null);
+    // Fonds de travaux : provisions spéciales / cotisations, et part du fonds rattachée au lot (pré-état daté).
+    const travaux = [r.p2.a2, r.p1.av2, r.p3.r2].map(n).find((x) => x !== null);
+    const solution = r.modalites.solution === 2
+      ? 'Solution 2 : l\'acquéreur verse les avances au syndic, qui rembourse le vendeur'
+      : 'Solution 1 : l\'acquéreur rembourse directement le vendeur';
+    return ui.card('En un coup d\'œil', h('ul', { class: 'aside-list' },
       ligne('Document', TYPES[r.type]),
-      ligne('Dû par le vendeur (1ère partie)', E.euros(r.p1.totalCalcule) + ' €'),
-      ligne('Avances à rembourser', E.euros(r.modalites.montant) + ' €'),
-      ligne('Remboursement', r.modalites.solution === 2 ? 'par le syndic' : 'par l\'acquéreur au vendeur'),
-      ligne('Échéances à venir', String(r.p3.budget.length + r.p3.horsBudget.length + r.p3.fondsTravaux.length))) : h('p', { class: 'small muted' }, 'Lisez un état daté.'), { className: 'aside-card' });
+      ligne('1. Sommes dues par le vendeur', eur(r.p1.totalCalcule), '1ère partie, total'),
+      ligne('2. Fonds de roulement', eur(roulement), 'avance constituant la réserve'),
+      ligne('3. Fonds de travaux', eur(travaux), r.provisionsSpeciales ? 'avances nommées provisions (provisions spéciales)' : 'avances, cotisations et provisions'),
+      typeof r.p1.fonds === 'number' ? ligne('Cotisations au fonds de travaux exigibles', eur(r.p1.fonds)) : null,
+      typeof r.alur.fondsPart === 'number' ? ligne('Part du fonds de travaux rattachée au lot', eur(r.alur.fondsPart)) : null,
+      ligne('4. Remboursement des avances', eur(r.modalites.montant), solution + (r.modalites.cases && Object.values(r.modalites.cases).includes('cochee') ? ' (case cochée)' : ' (à vérifier sur le document)')),
+      ligne('Échéances à venir', String(r.p3.budget.length + r.p3.horsBudget.length + r.p3.fondsTravaux.length))), { className: 'aside-card' });
   }
   function print(ctx) {
     if (!ctx.result.lu) return ui.toast('Lisez d\'abord un état daté.', 'error');
