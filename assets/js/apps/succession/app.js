@@ -32,7 +32,7 @@
       nomDossier: '', dateSimulation: todayISO(), nbParents: 2,
       parents: [{ nom: '', age: null }, { nom: '', age: null }],
       enfants: [newEnfant()], enfantsNonCommuns: false, petitsEnfants: [], hypotheseD: false,
-      donFamilial: false, deces15ans: false,
+      donFamilial: false, deces15ans: true,
       biens: [], donations: [], anterieures: [],
     };
   }
