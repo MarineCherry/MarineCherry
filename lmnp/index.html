@@ -2,14 +2,15 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00a86b">
 <title>Compta LMNP</title>
-<meta name="claude:search" content="Logiciel de comptabilité pour un loueur en meublé non professionnel (LMNP) au régime réel, pour un appartement loué en courte durée. On photographie un ticket ou on dépose une facture PDF, Claude prépare l'écriture, puis l'outil calcule les amortissements et le résultat fiscal de l'année. Interface blanche, vert émeraude et rose pâle, en blocs comme une boîte de médicament ; équivalent simplifié d'un logiciel de liasse 2031 / 2033.">
+<meta name="claude:search" content="Application de comptabilité pour loueur en meublé non professionnel (LMNP) au régime réel : chacun se connecte et tient la compta de son appartement en location courte durée. On photographie un ticket ou on dépose une facture PDF, Claude prépare l'écriture, l'appli signale ce qui n'est pas déductible et les doublons, puis calcule amortissements et résultat fiscal. Interface d'appli mobile blanche, vert émeraude et rose pâle, avec barre d'onglets en bas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf5ef);--mute:light-dark(#545454,#9fbfae);--line:light-dark(#0b0b0b,#2b5944);--soft:light-dark(#f2f7f4,#0a241a);--em:#00a86b;--pk:#ffd6e0;--dark:#04140d;--red:light-dark(#b3123b,#ff8aa6)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf5ef);--mute:light-dark(#545454,#9fbfae);--line:light-dark(#0b0b0b,#2b5944);--soft:light-dark(#f2f7f4,#0a241a);--em:#00a86b;--pk:#ffd6e0;--dark:#04140d;--red:light-dark(#b3123b,#ff8aa6);--pos:light-dark(#007a4d,#3ddc97)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -20,57 +21,78 @@ a{color:inherit}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;padding:8px 16px;border:2px solid var(--line);background:var(--bg);border-radius:0;font-weight:700}
 button.pri{background:var(--dark);color:#fff;border-color:var(--dark)}
-:root:not([data-theme=light]) button.pri{background:var(--em);color:var(--dark);border-color:var(--em)}
-@media(prefers-color-scheme:light){:root:not([data-theme=dark]) button.pri{background:var(--dark);color:#fff;border-color:var(--dark)}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{background:var(--em);color:var(--dark);border-color:var(--em)}}
+:root[data-theme=dark] button.pri{background:var(--em);color:var(--dark);border-color:var(--em)}
 button.ghost{border-color:transparent;background:none;text-decoration:underline;padding-inline:6px}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--em);outline-offset:2px}
 input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:2px solid var(--line);background:var(--bg);border-radius:0;width:100%}
 label{display:block;font-size:14px;font-weight:500;color:var(--mute)}
 label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-header{background:var(--em);color:var(--dark)}
-header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:22px 18px}
-header h1{font-size:clamp(34px,6vw,52px);letter-spacing:-.02em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+header{background:var(--em);color:var(--dark);padding-top:env(safe-area-inset-top)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-block:20px 16px}
+header h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.02em}
 header p{margin:4px 0 0;font-weight:500}
 header select{width:auto;border-color:var(--dark);background:#fff;color:var(--dark);font-weight:700}
-nav{border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-nav .wrap{display:flex;gap:0;overflow-x:auto}
-nav a{flex:none;padding:14px 18px;text-decoration:none;font-weight:700;border-bottom:5px solid transparent;min-height:44px}
-nav a[aria-current=page]{border-bottom-color:var(--em)}
+#who{font-weight:700}
+nav.tabs{border-bottom:2px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav.tabs .wrap{display:flex}
+nav.tabs a{flex:none;padding:12px 18px;text-decoration:none;font-weight:700;border-bottom:5px solid transparent;min-height:44px;display:flex;gap:8px;align-items:center}
+nav.tabs a[aria-current=page]{border-bottom-color:var(--em)}
+nav.tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs .cnt{background:var(--pk);color:var(--dark);font-size:12px;padding:0 6px;min-width:20px;text-align:center}
+nav.tabs .cnt:empty{display:none}
+@media(max-width:760px){
+  nav.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;border-bottom:0;border-top:2px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav.tabs .wrap{padding:0}
+  nav.tabs a{flex:1;flex-direction:column;gap:2px;padding:8px 4px 6px;font-size:12px;border-bottom:0;border-top:4px solid transparent;position:relative}
+  nav.tabs a[aria-current=page]{border-top-color:var(--em)}
+  nav.tabs .cnt{position:absolute;top:4px;left:calc(50% + 8px)}
+  main{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+}
 main{padding-bottom:64px}
 section{margin-top:28px}
-.status{font-size:13px;color:var(--mute);padding-top:10px}
-.box{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);border:2px solid var(--line);margin-top:24px}
+.status{font-size:13px;color:var(--mute);padding-top:10px;margin:0}
+.box{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);border:2px solid var(--line);margin-top:16px}
 @media(max-width:760px){.box{grid-template-columns:minmax(0,1fr)}}
-.drop{padding:clamp(20px,4vw,40px);display:flex;flex-direction:column;gap:16px;justify-content:center;min-height:320px;background:var(--bg)}
+.drop{padding:clamp(20px,4vw,40px);display:flex;flex-direction:column;gap:16px;justify-content:center;min-height:300px}
 .drop.over{background:var(--soft);outline:4px dashed var(--em);outline-offset:-14px}
 .drop h2{font-size:clamp(30px,5vw,46px)}
 .drop p{margin:0;color:var(--mute);max-width:56ch}
-.drop .btns{display:flex;flex-wrap:wrap;gap:10px}
-.drop .big{font-size:18px;padding:14px 22px;min-height:56px}
-.pill{display:inline-flex;gap:8px;flex-wrap:wrap}
-.pill span{border:2px solid var(--line);padding:2px 10px;font-size:13px;font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.big{font-size:18px;padding:14px 22px;min-height:56px}
 .fig{background:var(--pk);color:var(--dark);padding:clamp(20px,3vw,32px);display:flex;flex-direction:column;gap:14px;border-left:2px solid var(--line)}
 @media(max-width:760px){.fig{border-left:0;border-top:2px solid var(--line)}}
 .fig .k{font-size:14px;font-weight:500}
-.fig .v{font-size:clamp(26px,4vw,34px);font-weight:800;line-height:1.05}
+.fig .v{font-size:clamp(24px,4vw,34px);font-weight:800;line-height:1.05}
 .fig .res{border-top:2px solid var(--dark);padding-top:12px}
 .fig .res .v{font-size:clamp(34px,6vw,48px)}
-.fig .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fig .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5em),1fr));gap:12px}
 .fig small{font-size:13px}
+.fig .alert{background:var(--dark);color:#fff;padding:10px 12px;font-weight:700;text-decoration:none;display:block}
 .card{border:2px solid var(--line);padding:16px;margin-top:14px}
 .card.wait{border-style:dashed}
-.card .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
-.card .hd b{font-size:17px}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.hd b{font-size:17px}
+.install{background:var(--soft);border:2px solid var(--line);padding:14px 16px;margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start;justify-content:space-between}.install>div{flex:1 1 220px}.install button{flex:none}
+.install p{margin:4px 0 0;font-size:15px}
 .ent{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:14px 0;border-top:1px solid var(--line);margin-top:12px;align-items:end}
 .ent .w2{grid-column:span 2}.ent .w3{grid-column:span 3}.ent .w6{grid-column:1/-1}
 @media(max-width:760px){.ent{grid-template-columns:repeat(2,minmax(0,1fr))}.ent .w2,.ent .w3{grid-column:1/-1}}
 .note{font-size:14px;color:var(--mute);margin:0}
-.badge{font-size:12px;font-weight:700;padding:2px 8px;border:2px solid var(--line)}
-.badge.basse{background:var(--pk);color:var(--dark);border-color:var(--pk)}
-.badge.haute{background:var(--em);color:var(--dark);border-color:var(--em)}
-.acts{display:flex;flex-wrap:wrap;gap:8px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border:2px solid var(--line);white-space:nowrap}
+.badge.basse,.badge.warn{background:var(--pk);color:var(--dark);border-color:var(--pk)}
+.badge.haute,.badge.ok{background:var(--em);color:var(--dark);border-color:var(--em)}
+.badge.non{background:var(--dark);color:#fff;border-color:var(--dark)}
+.badge.dup{background:#fff;color:var(--dark);border-color:var(--dark);border-style:dashed}
+.flags{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px;font-size:14px}
+.flags li{padding:6px 10px;border-left:5px solid var(--pk);background:var(--soft)}
+.flags li.non{border-left-color:var(--red)}
+.flags li.dup{border-left-color:var(--line)}
+.flags b{font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;font-weight:700;color:var(--mute)}
@@ -78,12 +100,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.tot td{font-weight:800;border-bottom:2px solid var(--line)}
 tr.sub td{font-size:14px;color:var(--mute);padding-block:5px}
 tr.sub td:first-child{padding-left:22px}
-.pos{color:light-dark(#007a4d,#3ddc97)}
+tr.off td{color:var(--mute)}
+tr.off td.n{text-decoration:line-through}
+.pos{color:var(--pos)}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:20px}
 .filters label{flex:1 1 180px}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
 @media(max-width:860px){.split{grid-template-columns:minmax(0,1fr)}}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);border:2px solid var(--line);margin-top:24px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);border:2px solid var(--line);margin-top:20px}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
 .hero .a{background:var(--em);color:var(--dark);padding:clamp(20px,3vw,32px)}
 .hero .a .v{font-size:clamp(40px,7vw,64px);font-weight:800;line-height:1}
@@ -91,8 +115,7 @@ tr.sub td:first-child{padding-left:22px}
 .step{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0;font-size:15px}
 .bar{height:22px;background:var(--soft)}
 .bar i{display:block;height:100%;background:var(--em)}
-.bar i.c{background:var(--pk)}.bar i.d{background:var(--dark)}
-:root:not([data-theme=light]) .bar i.d{background:light-dark(var(--dark),#eaf5ef)}
+.bar i.c{background:var(--pk)}.bar i.d{background:var(--ink)}
 .months .step{grid-template-columns:3.2em minmax(0,1fr) minmax(0,1fr);font-size:13px}
 .months .bar{height:14px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px 16px;margin-top:12px}
@@ -101,35 +124,55 @@ legend{font-weight:800;padding:0 6px}
 .radio{display:flex;gap:10px;align-items:flex-start;margin-top:8px;color:var(--ink);font-size:15px}
 .radio input{width:22px;min-height:22px;margin-top:2px;flex:none}
 .warn{background:var(--pk);color:var(--dark);padding:14px 16px;margin-top:16px;font-size:15px}
+.badge.warn{padding:1px 8px;margin:0;font-size:12px}
 .info{border-left:6px solid var(--em);padding:6px 14px;margin-top:16px;font-size:15px}
+.ctl{border:2px solid var(--line);margin-top:20px}
+.ctl .t{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:2px solid var(--line)}
+.ctl .t div{padding:14px 16px;border-right:2px solid var(--line)}
+.ctl .t div:last-child{border-right:0}
+.ctl .t b{display:block;font-size:clamp(26px,4vw,34px);line-height:1.1}
+.ctl .t .x{background:var(--dark);color:#fff}
+.ctl .t .y{background:var(--pk);color:var(--dark)}
+.ctl ul{list-style:none;margin:0;padding:6px 16px 14px}
+.ctl li{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.ctl li:last-child{border-bottom:0}
+@media(max-width:520px){.ctl .t{grid-template-columns:minmax(0,1fr)}.ctl .t div{border-right:0;border-bottom:2px solid var(--line)}}
 ol.todo{padding-left:22px}ol.todo li{margin:10px 0}
 .empty{padding:28px;text-align:center;color:var(--mute);border:2px dashed var(--line);margin-top:14px}
-dialog{border:2px solid var(--line);padding:0;max-width:min(640px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog{border:2px solid var(--line);padding:0;max-width:min(680px,94vw);width:100%;background:var(--bg);color:var(--ink);max-height:92vh}
 dialog::backdrop{background:rgba(4,20,13,.55)}
 dialog form{padding:20px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 18px;display:none;gap:12px;align-items:center;z-index:20;max-width:92vw;border:2px solid var(--em)}
 #toast button{min-height:36px;padding:4px 12px;background:var(--em);color:var(--dark);border-color:var(--em)}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.vh{position:absolute;left:0;top:0;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
 <header><div class="wrap">
-  <div><h1>Compta LMNP</h1><p id="bienNom">Location meublée au régime réel</p></div>
+  <div><h1>Compta LMNP</h1><p><span id="who"></span><span id="bienNom">Location meublée au régime réel</span></p></div>
   <label style="color:var(--dark)">Exercice<br><select id="year" aria-label="Exercice"></select></label>
 </div></header>
-<nav aria-label="Rubriques"><div class="wrap">
-  <a href="#ajouter">Ajouter</a><a href="#journal">Journal</a><a href="#bilan">Bilan</a><a href="#bien">Mon bien</a>
+<nav class="tabs" aria-label="Rubriques"><div class="wrap">
+  <a href="#ajouter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ajouter</a>
+  <a href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Journal<span class="cnt" id="cntJ"></span></a>
+  <a href="#bilan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Bilan</a>
+  <a href="#bien"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3zM9 20v-6h6v6"/></svg>Mon bien</a>
 </div></nav>
 
 <main class="wrap">
   <p class="status" id="status">Connexion à ton espace…</p>
 
   <div id="v-ajouter" data-view>
+    <div class="install" id="install" hidden>
+      <div><b>Mets l'appli sur ton écran d'accueil</b>
+        <p>iPhone (Safari) : bouton Partager, puis « Sur l'écran d'accueil ». Android (Chrome) : menu ⋮, puis « Ajouter à l'écran d'accueil ». Tu l'ouvres ensuite d'un geste, connectée à ton compte Claude.</p></div>
+      <button type="button" class="ghost" id="installX">Compris</button>
+    </div>
     <div class="box">
       <div class="drop" id="drop">
         <h2>Un ticket, une facture&nbsp;? Envoie-la.</h2>
-        <p>Photo, PDF ou export CSV&nbsp;: tickets de caisse, factures, relevé Airbnb, avis de taxe foncière, tableau d'emprunt… Claude lit le document et prépare l'écriture. Tu vérifies, tu valides.</p>
+        <p>Photo, PDF ou export CSV&nbsp;: tickets, factures, relevé Airbnb, avis de taxe foncière, tableau d'emprunt… Claude lit le document, prépare l'écriture et te dit si elle est déductible. Tu vérifies, tu valides.</p>
         <div class="btns">
           <button class="pri big" id="bPhoto" type="button">Prendre une photo</button>
           <button class="big" id="bFile" type="button">Choisir des fichiers</button>
@@ -143,7 +186,7 @@ dialog form{padding:20px}
     </div>
     <div id="pend"></div>
     <section>
-      <div class="card" style="border:0;padding:0"><div class="hd"><h3>Dernières écritures</h3><a href="#journal">Tout le journal</a></div></div>
+      <div class="hd"><h3>Dernières écritures</h3><a href="#journal">Tout le journal</a></div>
       <div id="last"></div>
     </section>
   </div>
@@ -153,7 +196,7 @@ dialog form{padding:20px}
       <h2>Journal <span id="jYear"></span></h2>
       <div class="filters">
         <label>Rechercher<input id="q" type="search" placeholder="Fournisseur, libellé…"></label>
-        <label>Type<select id="kf"><option value="">Tout</option><option value="recette">Recettes</option><option value="charge">Charges</option><option value="immo">Immobilisations</option></select></label>
+        <label>Afficher<select id="kf"><option value="">Tout</option><option value="recette">Recettes</option><option value="charge">Charges</option><option value="immo">Immobilisations</option><option value="verif">À vérifier</option><option value="non">Non déductibles</option><option value="dup">Doublons possibles</option></select></label>
         <button type="button" id="jAdd">Ajouter</button>
         <button type="button" id="jCsv">Exporter en CSV</button>
       </div>
@@ -172,7 +215,7 @@ dialog form{padding:20px}
   <div id="v-bien" data-view hidden>
     <section>
       <h2>Mon bien</h2>
-      <p class="note" style="margin-top:8px">Ces informations servent à calculer les amortissements du logement. Elles sont enregistrées dès que tu les modifies.</p>
+      <p class="note" style="margin-top:8px">Ces informations servent à calculer les amortissements du logement. Elles sont enregistrées dès que tu les modifies, dans ton espace à toi.</p>
       <form id="fb" autocomplete="off" onsubmit="return false">
         <fieldset><legend>Le logement</legend><div class="grid2">
           <label>Nom du bien<input id="s_nom" placeholder="Studio quartier gare"></label>
@@ -223,12 +266,15 @@ dialog form{padding:20px}
     <label>Montant TTC, €<input id="d_montant" inputmode="decimal" required></label>
     <label>Catégorie<select id="d_cat"></select></label>
     <label id="d_dureeL">Durée d'amortissement (ans)<input id="d_duree" inputmode="decimal"></label>
-    <label>Note<input id="d_note"></label>
+    <label>Déductible<select id="d_ded"><option value="oui">Oui</option><option value="partiel">En partie</option><option value="non">Non</option></select></label>
+    <label id="d_pctL">Part déductible (%)<input id="d_pct" inputmode="decimal"></label>
+    <label>Note ou motif<input id="d_note"></label>
   </div>
-  <p class="note" id="d_just"></p>
+  <ul class="flags" id="d_flags"></ul>
+  <p class="note" id="d_just" style="margin-top:10px"></p>
   <div class="acts" style="margin-top:18px;justify-content:space-between">
     <button type="button" id="dDel">Supprimer</button>
-    <span class="acts"><button type="button" id="dCancel">Annuler</button><button type="submit" class="pri" id="dOk">Enregistrer</button></span>
+    <span class="acts"><button type="button" id="dCancel">Annuler</button><button type="submit" class="pri">Enregistrer</button></span>
   </div>
 </form></dialog>
 <div id="toast" role="status"><span id="toastT"></span><button type="button" id="toastB" hidden>Annuler</button></div>
@@ -244,17 +290,19 @@ const E0=n=>fmt0.format(Math.round(+n||0));
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;const n=parseFloat(String(v??'').replace(/[\s €]/g,'').replace(',','.'));return isFinite(n)?n:0};
+const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;const n=parseFloat(String(v??'').replace(/[\s €%]/g,'').replace(',','.'));return isFinite(n)?n:0};
 const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
 const frDate=s=>isDate(s)?s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const dayDiff=(a,b)=>Math.round((Date.UTC(...a.split('-').map((x,i)=>i===1?x-1:+x))-Date.UTC(...b.split('-').map((x,i)=>i===1?x-1:+x)))/864e5);
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 
 const CATS={
   recette:[['loyers','Nuitées et loyers (brut)'],['autre_recette','Autre recette']],
-  charge:[['plateforme','Commissions Airbnb et plateformes'],['menage','Ménage, linge, conciergerie'],['fournitures','Petit équipement et consommables (< 600 € HT)'],['entretien','Entretien et petites réparations'],['energie','Eau, électricité, gaz'],['internet','Internet, téléphone, abonnements'],['assurance','Assurance du logement (PNO)'],['copro','Charges de copropriété'],['taxes','Taxe foncière, CFE'],['interets','Intérêts d\'emprunt'],['assur_pret','Assurance emprunteur, frais de prêt'],['honoraires','Honoraires (comptable, conseil)'],['banque','Frais bancaires'],['deplacements','Déplacements'],['frais_acq','Frais d\'acquisition (notaire, agence)'],['autre','Autre charge']],
+  charge:[['plateforme','Commissions Airbnb et plateformes'],['menage','Ménage, linge, conciergerie'],['fournitures','Petit équipement et consommables (≤ 500 € HT l\'unité)'],['entretien','Entretien et réparations'],['energie','Eau, électricité, gaz'],['internet','Internet, téléphone, abonnements'],['assurance','Assurance du logement (PNO)'],['copro','Charges de copropriété'],['taxes','Taxe foncière, CFE'],['interets','Intérêts d\'emprunt'],['assur_pret','Assurance emprunteur, frais de prêt'],['honoraires','Honoraires (comptable, conseil)'],['banque','Frais bancaires'],['deplacements','Déplacements'],['frais_acq','Frais d\'acquisition (notaire, agence)'],['autre','Autre charge']],
   immo:[['mobilier','Mobilier',7],['electro','Électroménager',5],['informatique','Informatique, TV',3],['travaux','Travaux d\'amélioration',10],['autre_immo','Autre immobilisation',5]]
 };
 const KIND={recette:'Recette',charge:'Charge',immo:'Immobilisation'};
+const DED={oui:'Déductible',partiel:'En partie',non:'Non déductible'};
 const catLabel=(k,c)=>(CATS[k]||[]).find(x=>x[0]===c)?.[1]||'Autre';
 const catDur=c=>CATS.immo.find(x=>x[0]===c)?.[2]||5;
 const LINE=c=>c==='taxes'?'244':c==='interets'?'294':'242';
@@ -265,20 +313,80 @@ const DEF={nom:'',adresse:'',dateDebut:'',prix:'',terrain:15,frais:'',fraisMode:
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 const S={ops:[],set:clone(DEF),setReady:false,year:new Date().getFullYear(),pending:[]};
-let DB=null,UID=null,ASSETS=null,SAMPLE=null,DL=null,IMG=null,MODE='wait';
+let DB=null,UID=null,ASSETS=null,SAMPLE=null,DL=null,IMG=null,MODE='wait',READONLY=false;
 const LS='lmnp-compta-v1';
+
+/* ---------- règles fiscales : ce qui ne se déduit pas ---------- */
+const RX={
+  th:/taxe\s+d.?habitation/i,
+  amende:/amende|p[ée]nalit[ée]|contravention|\bpv\b|majoration de retard|frais de fourri[èe]re/i,
+  ir:/imp[ôo]t sur le revenu|pr[ée]l[èe]vements? sociaux|\bcsg\b|\bcrds\b|pr[ée]l[èe]vement [àa] la source/i,
+  capital:/capital|remboursement (du |de l.)?(pr[êe]t|emprunt)/i,
+  courses:/carrefour|leclerc|auchan|lidl|intermarch|monoprix|franprix|super ?u\b|aldi|picard|restaurant|brasserie|boulangerie|mcdo|burger|uber ?eats|deliveroo|caf[ée]\b/i,
+  perso:/v[êe]tement|chaussure|coiffeur|parfum|cosm[ée]tique|cadeau|cin[ée]ma|concert|voyage perso|vacances/i,
+  fonds:/fonds (de )?travaux|loi alur/i,
+  amelio:/r[ée]novation|agrandissement|extension|cuisine [ée]quip|cr[ée]ation d.une|isolation|remplacement (des |de la )?(fen[êe]tres?|chaudi[èe]re)|pompe [àa] chaleur|climatisation/i,
+  sejour:/taxe de s[ée]jour/i,
+  caution:/caution|d[ée]p[ôo]t de garantie/i
+};
+function checks(o){
+  const L=[],t=[o.label,o.fournisseur,o.note].join(' '),m=num(o.montant),s=S.set;
+  const add=(lvl,msg)=>L.push({lvl,msg});
+  if(o.kind==='charge'){
+    if(RX.th.test(t))add('non','Taxe d\'habitation : jamais déductible des revenus LMNP.');
+    if(RX.amende.test(t))add('non','Amendes et pénalités : non déductibles (art. 39-2 du CGI).');
+    if(RX.ir.test(t))add('non','Impôt sur le revenu, CSG et prélèvements sociaux : non déductibles.');
+    if(RX.caution.test(t))add('non','Dépôt de garantie : ce n\'est pas une charge (somme à rendre ou à récupérer).');
+    if((o.cat==='interets'||o.cat==='assur_pret')&&RX.capital.test(t))add('warn','Seuls les intérêts et l\'assurance sont déductibles, pas le capital remboursé.');
+    if(RX.courses.test(t))add('warn','Supermarché ou restaurant : déductible seulement pour le logement ou les voyageurs (entretien, produits d\'accueil), pas pour tes dépenses personnelles.');
+    if(RX.perso.test(t))add('warn','Semble personnel : non déductible si ça ne sert pas la location.');
+    if(RX.fonds.test(t))add('warn','Fonds de travaux (loi ALUR) : déductible seulement quand les travaux sont faits, pas au versement.');
+    if(RX.amelio.test(t))add('warn','Travaux d\'amélioration ou de rénovation : à immobiliser et amortir (10 à 15 ans). Seuls l\'entretien et les réparations se déduisent d\'un coup.');
+    if(['fournitures','entretien','autre'].includes(o.cat)&&m>600)add('warn','Plus de 500 € HT pour un seul objet : à immobiliser et amortir, pas à déduire en une fois.');
+    if(o.cat==='deplacements')add('warn','Déplacements : déductibles seulement s\'ils sont liés à la location et justifiés (date, trajet, motif).');
+    if(o.cat==='frais_acq'&&s.fraisMode==='immo'&&num(s.frais)>0)add('warn','Tu as choisi d\'amortir les frais d\'acquisition dans Mon bien : les déduire aussi ici les compterait deux fois.');
+  }
+  if(o.kind==='recette'&&RX.sejour.test(t))add('non','Taxe de séjour collectée pour la commune : ce n\'est pas une recette.');
+  if(o.kind==='recette'&&RX.caution.test(t))add('non','Dépôt de garantie : ce n\'est pas une recette.');
+  if(o.kind==='immo'&&m>0&&m<=600&&o.cat!=='travaux')add('info','Moins de 500 € HT : tu peux aussi le déduire directement en charge.');
+  if(o.kind!=='recette'&&isDate(s.dateDebut)&&isDate(o.date)&&o.date<s.dateDebut)add('warn','Dépense antérieure au début de la location : déductible seulement si elle a servi à la préparer.');
+  if(o.ded==='non'&&o.note&&!L.some(x=>x.lvl==='non'))add('non',o.note);
+  return L;
+}
+const dedOf=o=>o.ded||(checks(o).some(x=>x.lvl==='non')?'non':'oui');
+const factor=o=>{const d=dedOf(o);return d==='non'?0:d==='partiel'?Math.max(0,Math.min(100,num(o.pct)))/100:1};
+function dupsOf(o,list){
+  return list.filter(x=>x!==o&&x.id!==o.id&&x.kind===o.kind&&isDate(x.date)&&isDate(o.date)&&
+    ((o.hash&&x.hash===o.hash&&Math.abs(num(x.montant)-num(o.montant))<.01)||
+     (Math.abs(num(x.montant)-num(o.montant))<.01&&num(o.montant)>0&&Math.abs(dayDiff(x.date,o.date))<=3))&&
+    !(o.okDup&&x.okDup));
+}
+function issues(o){
+  const c=checks(o),d=dupsOf(o,S.ops);
+  return {non:dedOf(o)==='non'?c.filter(x=>x.lvl==='non'):[],warn:o.okCtl?[]:c.filter(x=>x.lvl==='warn'),dup:d};
+}
+function flagsHtml(o,extraDup){
+  const c=checks(o),d=extraDup||dupsOf(o,S.ops);
+  return c.map(x=>'<li class="'+x.lvl+'"><b>'+(x.lvl==='non'?'Non déductible':x.lvl==='warn'?'À vérifier':'Info')+' :</b> '+esc(x.msg)+'</li>').join('')+
+    d.map(x=>'<li class="dup"><b>Doublon possible :</b> '+esc(x.label||'')+' du '+esc(frDate(x.date))+', '+E(x.montant)+(x.hash&&x.hash===o.hash?' (même fichier)':'')+'.</li>').join('');
+}
 
 /* ---------- stockage ---------- */
 const opsRef=()=>DB.collection('data/users/'+UID+'/lists/ops');
 const setRef=()=>DB.doc('data/users/'+UID+'/settings');
+const NOACCESS='Ton accès ne permet pas d\'enregistrer : demande à la personne qui t\'a partagé l\'appli de t\'inviter avec le rôle Éditeur.';
 function localLoad(){
   MODE='local';
   try{const d=JSON.parse(localStorage.getItem(LS)||'{}');S.ops=Array.isArray(d.ops)?d.ops:[];S.set={...clone(DEF),...(d.set||{})}}catch{}
   S.setReady=true;status();render();fillBien();
 }
 function localSave(){try{localStorage.setItem(LS,JSON.stringify({ops:S.ops,set:S.set}))}catch{toast('Impossible d\'enregistrer dans ce navigateur.')}}
+function writeErr(e){
+  if(e?.code==='invalid_argument'){READONLY=true;status();toast(NOACCESS)}
+  else toast(e?.code==='quota_exceeded'?'Espace plein : supprime des écritures inutiles.':'Enregistrement impossible, réessaie.');
+}
 async function putOp(op){
-  if(DB){try{await opsRef().doc(op.id).set(op)}catch(e){toast(e.code==='quota_exceeded'?'Espace plein : supprime des écritures inutiles.':'Enregistrement impossible, réessaie.');throw e}}
+  if(DB){try{await opsRef().doc(op.id).set(op)}catch(e){writeErr(e);throw e}}
   else{const i=S.ops.findIndex(o=>o.id===op.id);if(i<0)S.ops.push(op);else S.ops[i]=op;localSave();render()}
 }
 async function delOp(id){
@@ -290,7 +398,7 @@ function saveSet(){
   if(!S.setReady)return;
   clearTimeout(setTimer);
   setTimer=setTimeout(()=>{
-    if(DB){const data=clone(S.set);setChain=setChain.then(()=>setRef().set(data)).catch(()=>toast('Paramètres non enregistrés, réessaie.'))}
+    if(DB){const data=clone(S.set);setChain=setChain.then(()=>setRef().set(data)).catch(writeErr)}
     else localSave();
   },600);
   render();
@@ -303,10 +411,12 @@ async function boot(){
   claude.use('downloads').then(d=>{DL=d;$('#bDl').hidden=!d});
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   let id=null;try{id=user?await user.id():null}catch{}
+  if(user){user.me().then(me=>{const n=(me?.name||'').trim().split(/\s+/)[0];if(n)$('#who').textContent='Espace de '+n+' · '}).catch(()=>{});
+    Promise.resolve(user.can?.('data.write')).then(w=>{if(w===false){READONLY=true;status()}}).catch(()=>{})}
   if(!db||!id){localLoad();return}
   DB=db;UID=id;MODE='db';status();
   let fresh=false;
-  const timer=setTimeout(()=>{if(!fresh){$('#status').textContent='Tes données ne sont pas encore joignables. Vérifie ta connexion ; ce qui s\'affiche peut ne pas être à jour.'}},10000);
+  const timer=setTimeout(()=>{if(!fresh)$('#status').textContent='Tes données ne sont pas encore joignables. Vérifie ta connexion ; ce qui s\'affiche peut ne pas être à jour.'},10000);
   opsRef().onSnapshot(snap=>{
     S.ops=snap.docs.map(d=>({...d.data(),id:d.id}));
     if(!snap.metadata.fromCache&&!fresh){fresh=true;clearTimeout(timer);status()}
@@ -314,20 +424,21 @@ async function boot(){
   },e=>{clearTimeout(timer);$('#status').textContent='Lecture des données impossible ('+(e.code||'erreur')+').'});
   setRef().onSnapshot(snap=>{
     if(snap.exists)S.set={...clone(DEF),...clone(snap.data())};
-    if(snap.exists||!snap.metadata.fromCache){S.setReady=true}
+    if(snap.exists||!snap.metadata.fromCache)S.setReady=true;
     fillBien();render();
   },()=>{});
 }
 function status(){
   const el=$('#status');
-  if(MODE==='db')el.textContent='Données enregistrées dans ton espace Claude, visibles par toi seule, sur tous tes appareils.';
-  else if(MODE==='local')el.textContent='Données gardées uniquement dans ce navigateur : ouvre l\'outil depuis Claude pour les retrouver partout.';
+  if(READONLY)el.textContent=NOACCESS;
+  else if(MODE==='db')el.textContent='Ton espace est privé : personne d\'autre ne voit tes écritures. Synchronisé sur tous tes appareils.';
+  else if(MODE==='local')el.textContent='Données gardées uniquement dans ce navigateur : ouvre l\'appli depuis Claude pour les retrouver partout.';
 }
 function claudeNote(){
   const el=$('#claudeNote');
-  if(!SAMPLE)el.textContent='Lecture automatique indisponible ici : les fichiers sont gardés et tu complètes l\'écriture à la main.';
-  else if(!IMG)el.textContent='Claude lit les PDF et CSV ; pour les photos, la lecture d\'image n\'est pas disponible dans cette vue.';
-  else el.textContent='À la première lecture, Claude te demande l\'autorisation : elle utilise ton compte Claude.';
+  if(!SAMPLE)el.textContent='Lecture automatique indisponible ici : complète l\'écriture à la main.';
+  else if(!IMG)el.textContent='Claude lit les PDF et CSV ; la lecture des photos n\'est pas disponible dans cette vue.';
+  else el.textContent='À la première lecture, Claude te demande l\'autorisation : elle utilise ton propre compte Claude.';
 }
 
 /* ---------- calculs ---------- */
@@ -337,10 +448,7 @@ function firstYear(){
   const ys=S.ops.filter(o=>isDate(o.date)).map(o=>+o.date.slice(0,4));
   return ys.length?Math.min(...ys):new Date().getFullYear();
 }
-function d360(a,b){
-  const [y1,m1,x1]=a.split('-').map(Number),[y2,m2,x2]=b.split('-').map(Number);
-  return (y2-y1)*360+(m2-m1)*30+(Math.min(x2,30)-Math.min(x1,30));
-}
+function d360(a,b){const [y1,m1,x1]=a.split('-').map(Number),[y2,m2,x2]=b.split('-').map(Number);return (y2-y1)*360+(m2-m1)*30+(Math.min(x2,30)-Math.min(x1,30))}
 function amortAt(a,date){if(!a.duree||!isDate(a.start)||a.base<=0)return 0;const d=d360(a.start,date);return d<=0?0:Math.min(a.base,a.base/a.duree*d/360)}
 const dot=(a,y)=>amortAt(a,(y+1)+'-01-01')-amortAt(a,y+'-01-01');
 function assets(){
@@ -352,22 +460,22 @@ function assets(){
     for(const c of s.comps||[])L.push({nom:c.nom,base:(base-terr)*num(c.part)/100,duree:num(c.duree),start:d0});
   }
   if(d0&&num(s.mobilier)>0)L.push({nom:'Meubles achetés avec le logement',base:num(s.mobilier),duree:num(s.mobDuree)||7,start:d0});
-  for(const o of S.ops)if(o.kind==='immo'&&isDate(o.date))L.push({nom:o.label||catLabel('immo',o.cat),base:num(o.montant),duree:num(o.duree)||catDur(o.cat),start:d0&&o.date<d0?d0:o.date});
+  for(const o of S.ops)if(o.kind==='immo'&&isDate(o.date)&&factor(o)>0)L.push({nom:o.label||catLabel('immo',o.cat),base:num(o.montant)*factor(o),duree:num(o.duree)||catDur(o.cat),start:d0&&o.date<d0?d0:o.date});
   return L;
 }
 function yearData(y){
-  const ops=opsOfYear(y),byCat={};let rec=0,chg=0;
+  const ops=opsOfYear(y),byCat={};let rec=0,chg=0,nonDed=0;
   const months=Array.from({length:12},()=>({r:0,c:0}));
   for(const o of ops){
-    const m=num(o.montant),mi=+o.date.slice(5,7)-1;
+    const raw=num(o.montant),f=factor(o),m=raw*f,mi=+o.date.slice(5,7)-1;
+    if(o.kind!=='immo')nonDed+=raw-m;
     if(o.kind==='recette'){rec+=m;months[mi].r+=m}
     else if(o.kind==='charge'){chg+=m;byCat[o.cat]=(byCat[o.cat]||0)+m;months[mi].c+=m}
   }
   const s=S.set;
   if(s.fraisMode==='charge'&&num(s.frais)>0&&isDate(s.dateDebut)&&+s.dateDebut.slice(0,4)===y){chg+=num(s.frais);byCat.frais_acq=(byCat.frais_acq||0)+num(s.frais)}
   const A=assets().filter(a=>isDate(a.start)&&+a.start.slice(0,4)<=y);
-  const dotT=A.reduce((t,a)=>t+dot(a,y),0);
-  return {rec,chg,byCat,months,dot:dotT,A,ops};
+  return {rec,chg,byCat,months,dot:A.reduce((t,a)=>t+dot(a,y),0),A,ops,nonDed};
 }
 function compute(Y){
   const first=Math.min(firstYear(),Y);let ard=num(S.set.ardAnt);
@@ -379,77 +487,101 @@ function compute(Y){
     else{ded=Math.min(d.dot+ard,avant);ard=ard+d.dot-ded;res=avant-ded}
     dedCum+=ded;
     defs=defs.filter(x=>y-x.y<=10);
-    const defStart=defs.reduce((t,x)=>t+x.m,0);let imput=0;
+    let imput=0;
     if(res>0){let rest=res;for(const x of defs){const u=Math.min(x.m,rest);x.m-=u;rest-=u;imput+=u}defs=defs.filter(x=>x.m>.005)}
     if(res<0)defs.push({y,m:-res});
-    if(y===Y)out={...d,avant,ded,ardStart,ardEnd:ard,res,imput,defStart,imposable:Math.max(0,res-imput),defs:defs.map(x=>({...x})),dedCum};
+    if(y===Y)out={...d,avant,ded,ardStart,ardEnd:ard,res,imput,imposable:Math.max(0,res-imput),defs:defs.map(x=>({...x})),dedCum};
   }
   return out;
+}
+function yearIssues(y){
+  const L=opsOfYear(y).map(o=>({o,...issues(o)}));
+  const seen=new Set(),dups=[];
+  for(const x of L)for(const d of x.dup){const k=[x.o.id,d.id].sort().join('|');if(!seen.has(k)){seen.add(k);dups.push([x.o,d])}}
+  return {non:L.filter(x=>x.non.length||dedOf(x.o)==='partiel'),warn:L.filter(x=>x.warn.length),dups,all:L};
 }
 
 /* ---------- rendu ---------- */
 function years(){
-  const set=new Set();const f=firstYear(),now=new Date().getFullYear();
+  const set=new Set(),f=firstYear(),now=new Date().getFullYear();
   for(let y=Math.min(f,now);y<=now;y++)set.add(y);
   S.ops.forEach(o=>isDate(o.date)&&set.add(+o.date.slice(0,4)));set.add(S.year);
   return [...set].sort((a,b)=>b-a);
 }
 function render(){
-  const sel=$('#year'),ys=years();
-  const want=ys.map(String).join();
-  if(sel.dataset.ys!==want){sel.innerHTML=ys.map(y=>'<option'+(y===S.year?' selected':'')+'>'+y+'</option>').join('');sel.dataset.ys=want}
+  const sel=$('#year'),ys=years(),want=ys.join();
+  if(sel.dataset.ys!==want){sel.innerHTML=ys.map(y=>'<option>'+y+'</option>').join('');sel.dataset.ys=want}
   sel.value=String(S.year);
   $('#bienNom').textContent=S.set.nom?S.set.nom+(S.set.adresse?' · '+S.set.adresse:''):'Location meublée au régime réel';
-  const r=compute(S.year);
-  renderFig(r);renderLast();renderJournal();renderBilan(r);compsInfo();
+  const r=compute(S.year),yi=yearIssues(S.year);
+  const n=yi.warn.length+yi.dups.length;$('#cntJ').textContent=n?String(n):'';
+  renderFig(r,yi);renderLast();renderJournal();renderBilan(r,yi);compsInfo();
 }
-function renderFig(r){
-  const resLbl=r.res<0?'Déficit':'Résultat fiscal';
+function renderFig(r,yi){
+  const n=yi.warn.length+yi.dups.length;
   $('#fig').innerHTML=
     '<div class="k">Exercice '+S.year+'</div>'+
     '<div class="row"><div><div class="k">Recettes</div><div class="v">'+E0(r.rec)+'</div></div>'+
-    '<div><div class="k">Charges</div><div class="v">'+E0(r.chg)+'</div></div>'+
+    '<div><div class="k">Charges déductibles</div><div class="v">'+E0(r.chg)+'</div></div>'+
     '<div><div class="k">Amortissements déduits</div><div class="v">'+E0(r.ded)+'</div></div></div>'+
-    '<div class="res"><div class="k">'+resLbl+' '+S.year+'</div><div class="v">'+E0(r.res)+'</div>'+
+    '<div class="res"><div class="k">'+(r.res<0?'Déficit':'Résultat fiscal')+' '+S.year+'</div><div class="v">'+E0(r.res)+'</div>'+
     '<small>'+(r.res<=0&&r.ardEnd>0?E0(r.ardEnd)+' d\'amortissements gardés en réserve pour les années suivantes.':r.imput>0?'Après déficits antérieurs : '+E0(r.imposable)+' imposables.':'Montant estimé à déclarer, à affiner au fil de l\'année.')+'</small></div>'+
+    (n?'<a class="alert" href="#bilan">'+n+' point'+(n>1?'s':'')+' à vérifier'+(yi.dups.length?' dont '+yi.dups.length+' doublon'+(yi.dups.length>1?'s':'')+' possible'+(yi.dups.length>1?'s':''):'')+'</a>':'')+
     '<a href="#bilan" style="font-weight:700">Voir le bilan détaillé</a>';
 }
+function badges(o){
+  const i=issues(o),d=dedOf(o);
+  return (d==='non'?'<span class="badge non">Non déductible</span> ':d==='partiel'?'<span class="badge warn">Déductible à '+esc(num(o.pct))+' %</span> ':'')+
+    (i.warn.length?'<span class="badge warn">À vérifier</span> ':'')+(i.dup.length?'<span class="badge dup">Doublon ?</span>':'');
+}
 function opRow(o,actions){
-  const m=num(o.montant),cls=o.kind==='recette'?'pos':'';
+  const m=num(o.montant),cls=o.kind==='recette'?'pos':'',off=dedOf(o)==='non';
   const just=o.asset?'<a href="/_blob/'+encodeURIComponent(o.asset)+'" target="_blank" rel="noopener">voir</a>':'';
-  return '<tr><td>'+esc(frDate(o.date))+'</td><td><b>'+esc(o.label||'—')+'</b>'+(o.fournisseur?'<br><span class="note">'+esc(o.fournisseur)+'</span>':'')+'</td>'+
+  return '<tr'+(off?' class="off"':'')+'><td>'+esc(frDate(o.date))+'</td><td><b>'+esc(o.label||'—')+'</b>'+(o.fournisseur?'<br><span class="note">'+esc(o.fournisseur)+'</span>':'')+(actions?'<br>'+badges(o):'')+'</td>'+
     '<td>'+esc(KIND[o.kind]||'')+' · '+esc(catLabel(o.kind,o.cat))+(o.kind==='immo'?' · '+esc(num(o.duree)||catDur(o.cat))+' ans':'')+'</td>'+
     '<td class="n '+cls+'">'+(o.kind==='recette'?'+ ':'')+E(m)+'</td><td>'+just+'</td>'+
     (actions?'<td><button type="button" class="ghost" data-edit="'+esc(o.id)+'">Modifier</button></td>':'')+'</tr>';
 }
 const sortOps=a=>a.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.created||'').localeCompare(x.created||''));
+const HEAD='<thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="n">Montant</th><th>Justificatif</th><th></th></tr></thead>';
 function renderLast(){
   const L=S.ops.slice().sort((x,y)=>(y.created||'').localeCompare(x.created||'')).slice(0,6);
-  $('#last').innerHTML=L.length?'<table class="stack"><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="n">Montant</th><th>Justificatif</th><th></th></tr></thead><tbody>'+L.map(o=>opRow(o,true)).join('')+'</tbody></table>'
+  $('#last').innerHTML=L.length?'<table class="stack">'+HEAD+'<tbody>'+L.map(o=>opRow(o,true)).join('')+'</tbody></table>'
     :'<div class="empty">Aucune écriture pour l\'instant. Commence par ton dernier relevé Airbnb ou une facture.</div>';
 }
 function renderJournal(){
   $('#jYear').textContent=S.year;
   const q=$('#q').value.trim().toLowerCase(),k=$('#kf').value;
-  const L=sortOps(opsOfYear(S.year)).filter(o=>(!k||o.kind===k)&&(!q||[o.label,o.fournisseur,o.note,catLabel(o.kind,o.cat)].join(' ').toLowerCase().includes(q)));
-  const t={recette:0,charge:0,immo:0};L.forEach(o=>t[o.kind]=(t[o.kind]||0)+num(o.montant));
-  $('#jt').innerHTML=L.length?'<table class="stack" style="margin-top:14px"><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="n">Montant</th><th>Justificatif</th><th></th></tr></thead><tbody>'+L.map(o=>opRow(o,true)).join('')+'</tbody></table>'+
-    '<p class="note" style="margin-top:10px">'+L.length+' écriture'+(L.length>1?'s':'')+' · recettes '+E(t.recette)+' · charges '+E(t.charge)+' · immobilisations '+E(t.immo)+'</p>'
+  const keep=o=>{const i=issues(o);
+    if(k==='verif')return i.warn.length||i.dup.length;if(k==='non')return dedOf(o)!=='oui';if(k==='dup')return i.dup.length;return !k||o.kind===k};
+  const L=sortOps(opsOfYear(S.year)).filter(o=>keep(o)&&(!q||[o.label,o.fournisseur,o.note,catLabel(o.kind,o.cat)].join(' ').toLowerCase().includes(q)));
+  const t={recette:0,charge:0,immo:0};L.forEach(o=>t[o.kind]=(t[o.kind]||0)+num(o.montant)*factor(o));
+  $('#jt').innerHTML=L.length?'<table class="stack" style="margin-top:14px">'+HEAD+'<tbody>'+L.map(o=>opRow(o,true)).join('')+'</tbody></table>'+
+    '<p class="note" style="margin-top:10px">'+L.length+' écriture'+(L.length>1?'s':'')+' · retenu : recettes '+E(t.recette)+' · charges '+E(t.charge)+' · immobilisations '+E(t.immo)+'</p>'
     :'<div class="empty">Rien pour '+S.year+(q||k?' avec ces filtres':'')+'.</div>';
 }
 function step(lbl,v,max,cls){const w=max>0?Math.max(0,Math.min(100,Math.abs(v)/max*100)):0;return '<div class="step"><span>'+lbl+'</span><div class="bar"><i class="'+cls+'" style="width:'+w.toFixed(1)+'%"></i></div><b class="n">'+E0(v)+'</b></div>'}
-function renderBilan(r){
+function ctlHtml(r,yi){
+  const items=[];
+  for(const [a,b] of yi.dups)items.push('<li><span><span class="badge dup">Doublon ?</span> <b>'+esc(a.label)+'</b> ('+esc(frDate(a.date))+') et <b>'+esc(b.label)+'</b> ('+esc(frDate(b.date))+') : '+E(a.montant)+'</span><span class="acts"><button type="button" class="ghost" data-okdup="'+esc(a.id)+'|'+esc(b.id)+'">Ce n\'est pas un doublon</button><button type="button" class="ghost" data-edit="'+esc(b.id)+'">Ouvrir</button></span></li>');
+  for(const x of yi.non)items.push('<li><span><span class="badge non">'+(dedOf(x.o)==='partiel'?'En partie':'Non déductible')+'</span> <b>'+esc(x.o.label)+'</b>, '+E(x.o.montant)+(x.non[0]?' : '+esc(x.non[0].msg):x.o.note?' : '+esc(x.o.note):'')+'</span><button type="button" class="ghost" data-edit="'+esc(x.o.id)+'">Ouvrir</button></li>');
+  for(const x of yi.warn)items.push('<li><span><span class="badge warn">À vérifier</span> <b>'+esc(x.o.label)+'</b>, '+E(x.o.montant)+' : '+esc(x.warn[0].msg)+'</span><span class="acts"><button type="button" class="ghost" data-okctl="'+esc(x.o.id)+'">C\'est vérifié</button><button type="button" class="ghost" data-edit="'+esc(x.o.id)+'">Ouvrir</button></span></li>');
+  if(r.rec>23000)items.push('<li><span><span class="badge warn">Statut</span> Recettes supérieures à 23 000 € : tu bascules en loueur professionnel (LMP) si elles dépassent aussi les autres revenus d\'activité de ton foyer. À vérifier avec ta situation.</span></li>');
+  return '<div class="ctl"><div class="t"><div class="x"><span>Non déductible</span><b>'+E0(r.nonDed)+'</b></div><div class="y"><span>À vérifier</span><b>'+yi.warn.length+'</b></div><div><span>Doublons possibles</span><b>'+yi.dups.length+'</b></div></div>'+
+    (items.length?'<ul>'+items.join('')+'</ul>':'<ul><li>Rien à signaler sur '+S.year+'.</li></ul>')+'</div>';
+}
+function renderBilan(r,yi){
   const Y=S.year,s=S.set;
   const max=Math.max(r.rec,r.chg,r.dot,Math.abs(r.res),1);
-  const charges=Object.entries(r.byCat).sort((a,b)=>b[1]-a[1]);
+  const charges=Object.entries(r.byCat).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   const ext=charges.filter(([c])=>LINE(c)==='242'),tax=charges.filter(([c])=>c==='taxes'),fin=charges.filter(([c])=>c==='interets');
   const sum=a=>a.reduce((t,x)=>t+x[1],0);
   const resCpt=r.rec-r.chg-r.dot,reint=Math.max(0,r.dot-r.ded),deduc=Math.max(0,r.ded-r.dot);
   const A=r.A,brut=A.reduce((t,a)=>t+a.base,0),amCum=A.reduce((t,a)=>t+amortAt(a,(Y+1)+'-01-01'),0),net=brut-amCum,crd=num((s.crd||{})[Y]);
   const mMax=Math.max(1,...r.months.map(m=>Math.max(m.r,m.c)));
-  const rows=(a)=>a.map(([c,v])=>'<tr class="sub"><td>'+esc(catLabel('charge',c))+'</td><td class="n">'+E(v)+'</td></tr>').join('');
+  const rows=a=>a.map(([c,v])=>'<tr class="sub"><td>'+esc(catLabel('charge',c))+'</td><td class="n">'+E(v)+'</td></tr>').join('');
   const missing=[];
-  if(!isDate(s.dateDebut)||!num(s.prix))missing.push('la date de début et le prix du logement (rubrique <a href="#bien">Mon bien</a>), sans quoi le logement n\'est pas amorti');
+  if(!isDate(s.dateDebut)||!num(s.prix))missing.push('la date de début et le prix du logement (<a href="#bien">Mon bien</a>), sans quoi le logement n\'est pas amorti');
   if(!r.ops.some(o=>o.kind==='recette'))missing.push('les recettes de l\'année (relevé annuel Airbnb)');
   if(!r.ops.some(o=>o.cat==='taxes'))missing.push('la taxe foncière et la CFE');
   if(!r.ops.some(o=>o.cat==='assurance'))missing.push('l\'assurance du logement');
@@ -459,6 +591,7 @@ function renderBilan(r){
     (r.ardEnd>0?'<p style="margin:8px 0 0">'+E0(r.ardEnd)+' d\'amortissements non utilisés, reportés sans limite de durée.</p>':'')+'</div>'+
   '<div class="b"><h3>Du chiffre d\'affaires au résultat</h3>'+step('Recettes',r.rec,max,'')+step('Charges',-r.chg,max,'c')+step('Amortissements déduits',-r.ded,max,'d')+step(r.res<0?'Déficit':'Résultat fiscal',r.res,max,'')+
     '<p class="note">Les amortissements ne peuvent pas créer de déficit (art. 39 C du CGI) : seule la part utile est déduite, le reste est mis en réserve.</p></div></div>'+
+  '<section><h3>Contrôles</h3>'+ctlHtml(r,yi)+'</section>'+
   (missing.length?'<div class="warn"><b>À compléter pour un bilan juste :</b> '+missing.join(' ; ')+'.</div>':'')+
   '<section class="split"><div><h3>Compte de résultat (2033-B)</h3><div class="scroll"><table><tbody>'+
     '<tr class="tot"><td>Recettes de location (ligne 218)</td><td class="n">'+E(r.rec)+'</td></tr>'+
@@ -470,7 +603,7 @@ function renderBilan(r){
     '<tr><td>+ Amortissements non déductibles cette année (réintégrés)</td><td class="n">'+E(reint)+'</td></tr>'+
     '<tr><td>− Amortissements des années passées utilisés</td><td class="n">'+E(deduc)+'</td></tr>'+
     '<tr class="tot"><td>Résultat fiscal</td><td class="n">'+E(r.res)+'</td></tr>'+
-  '</tbody></table></div><p class="note">Numéros de ligne indicatifs : vérifie-les sur le formulaire de l\'année.</p></div>'+
+  '</tbody></table></div><p class="note">Dépenses non déductibles écartées : '+E(r.nonDed)+'. Numéros de ligne indicatifs : vérifie-les sur le formulaire de l\'année.</p></div>'+
   '<div><h3>Mois par mois</h3><div class="months">'+r.months.map((m,i)=>'<div class="step"><span>'+MOIS[i]+'</span><div class="bar" title="Recettes"><i style="width:'+(m.r/mMax*100).toFixed(1)+'%"></i></div><div class="bar" title="Charges"><i class="c" style="width:'+(m.c/mMax*100).toFixed(1)+'%"></i></div></div>').join('')+
   '</div><p class="note">Vert : recettes · rose : charges.</p></div></section>'+
   '<section><h3>Immobilisations et amortissements (2033-C)</h3>'+(A.length?'<div class="scroll"><table><thead><tr><th>Élément</th><th>Depuis</th><th class="n">Valeur</th><th class="n">Durée</th><th class="n">Amortis au 1/1</th><th class="n">Dotation '+Y+'</th><th class="n">Valeur nette 31/12</th></tr></thead><tbody>'+
@@ -495,31 +628,31 @@ function renderBilan(r){
     '<li><b>Déclaration de revenus 2042-C-PRO</b>, rubrique « Locations meublées non professionnelles », régime réel : '+(r.res>=0?'bénéfice de <b>'+E0(r.res)+'</b> (en principe case 5NA ou 5NK)':'déficit de <b>'+E0(-r.res)+'</b> (en principe case 5NY ou 5NZ)')+(r.imput>0?' ; déficits antérieurs à imputer : '+E0(r.imput)+' (cases 5GA à 5GJ selon leur année)':'')+'. Vérifie l\'intitulé des cases sur le formulaire de l\'année.</li>'+
     '<li><b>CFE</b> : déclaration 1447-C-SD l\'année qui suit le début de l\'activité, puis avis à payer chaque fin d\'année (charge déductible).</li>'+
     '<li><b>À la revente</b> : depuis la loi de finances pour 2025, les amortissements déduits viennent en principe augmenter la plus-value imposable. Déduits à ce jour : <b>'+E0(r.dedCum)+'</b>.</li>'+
-  '</ol><div class="info">Calcul indicatif, établi d\'après tes saisies et les règles générales du LMNP au réel (montants TTC, loueur non assujetti à la TVA). Fais-le relire par un expert-comptable avant la déclaration, surtout la première année.</div></section>';
+  '</ol><div class="info">Calcul indicatif, établi d\'après tes saisies et les règles générales du LMNP au réel (montants TTC, loueur non assujetti à la TVA). Les contrôles repèrent les cas courants mais ne remplacent pas un professionnel : fais relire ta liasse par un expert-comptable, surtout la première année.</div></section>';
 }
 
 /* ---------- Mon bien ---------- */
 const SF=['nom','adresse','dateDebut','prix','terrain','frais','mobilier','mobDuree','ardAnt','defAnt','defAntAnnee'];
 function fillBien(){
   const f=$('#fb');if(f.contains(document.activeElement))return;
-  const s=S.set;
-  for(const k of SF){const el=$('#s_'+k);el.value=s[k]??'';el.disabled=!S.setReady}
+  const s=S.set,off=!S.setReady||READONLY;
+  for(const k of SF){const el=$('#s_'+k);el.value=s[k]??'';el.disabled=off}
   $('#crdLbl').textContent='Capital restant dû au 31/12/'+S.year;
-  $('#s_crd').value=(s.crd||{})[S.year]??'';$('#s_crd').disabled=!S.setReady;
-  for(const r of f.querySelectorAll('[name=fraisMode]')){r.checked=r.value===(s.fraisMode||'immo');r.disabled=!S.setReady}
-  $('#comps').innerHTML=(s.comps||[]).map((c,i)=>'<tr><td><input data-ci="'+i+'" data-cf="nom" value="'+esc(c.nom)+'" aria-label="Composant"></td><td class="n"><input data-ci="'+i+'" data-cf="part" inputmode="decimal" value="'+esc(c.part)+'" style="width:5.5em" aria-label="Part"></td><td class="n"><input data-ci="'+i+'" data-cf="duree" inputmode="decimal" value="'+esc(c.duree)+'" style="width:5em" aria-label="Durée"></td><td class="n" id="cv'+i+'"></td><td class="n" id="ca'+i+'"></td></tr>').join('');
+  $('#s_crd').value=(s.crd||{})[S.year]??'';$('#s_crd').disabled=off;
+  for(const r of f.querySelectorAll('[name=fraisMode]')){r.checked=r.value===(s.fraisMode||'immo');r.disabled=off}
+  $('#comps').innerHTML=(s.comps||[]).map((c,i)=>'<tr><td><input data-ci="'+i+'" data-cf="nom" value="'+esc(c.nom)+'" aria-label="Composant"'+(off?' disabled':'')+'></td><td class="n"><input data-ci="'+i+'" data-cf="part" inputmode="decimal" value="'+esc(c.part)+'" style="width:5.5em" aria-label="Part"'+(off?' disabled':'')+'></td><td class="n"><input data-ci="'+i+'" data-cf="duree" inputmode="decimal" value="'+esc(c.duree)+'" style="width:5em" aria-label="Durée"'+(off?' disabled':'')+'></td><td class="n" id="cv'+i+'"></td><td class="n" id="ca'+i+'"></td></tr>').join('');
   compsInfo();
 }
 function compsInfo(){
   const s=S.set,base=num(s.prix)+(s.fraisMode==='immo'?num(s.frais):0),constr=base*(1-num(s.terrain)/100);let tot=0;
-  (s.comps||[]).forEach((c,i)=>{tot+=num(c.part);const v=constr*num(c.part)/100;const a=$('#cv'+i),b=$('#ca'+i);if(a)a.textContent=E0(v);if(b)b.textContent=num(c.duree)?E0(v/num(c.duree)):'—'});
+  (s.comps||[]).forEach((c,i)=>{tot+=num(c.part);const v=constr*num(c.part)/100,a=$('#cv'+i),b=$('#ca'+i);if(a)a.textContent=E0(v);if(b)b.textContent=num(c.duree)?E0(v/num(c.duree)):'—'});
   const el=$('#compsTot');if(el)el.textContent='Total : '+tot.toLocaleString('fr-FR')+' %'+(Math.abs(tot-100)>.01?' — à ramener à 100 %.':' · bâti amortissable : '+E0(constr)+'.');
 }
 $('#fb').addEventListener('input',e=>{
-  if(!S.setReady)return;const t=e.target,s=S.set;
-  if(t.dataset.ci!==undefined){s.comps=s.comps.map(c=>({...c}));s.comps[+t.dataset.ci][t.dataset.cf]=t.dataset.cf==='nom'?t.value:t.value}
+  if(!S.setReady||READONLY)return;const t=e.target,s=S.set;
+  if(t.dataset.ci!==undefined){s.comps=s.comps.map(c=>({...c}));s.comps[+t.dataset.ci][t.dataset.cf]=t.value}
   else if(t.name==='fraisMode')s.fraisMode=t.value;
-  else if(t.id==='s_crd'){s.crd={...(s.crd||{}),[S.year]:t.value}}
+  else if(t.id==='s_crd')s.crd={...(s.crd||{}),[S.year]:t.value};
   else if(t.id&&t.id.startsWith('s_'))s[t.id.slice(2)]=t.value;
   saveSet();
 });
@@ -529,10 +662,7 @@ $('#fb').addEventListener('focusout',()=>setTimeout(()=>{if(!$('#fb').contains(d
 function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('script'));document.head.appendChild(s)})}
 let pdfReady=null;
 function loadPdf(){
-  if(!pdfReady)pdfReady=(async()=>{
-    const v='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-    await loadScript(v+'pdf.min.js');await loadScript(v+'pdf.worker.min.js');
-  })().catch(e=>{pdfReady=null;throw e});
+  if(!pdfReady)pdfReady=(async()=>{const v='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await loadScript(v+'pdf.min.js');await loadScript(v+'pdf.worker.min.js')})().catch(e=>{pdfReady=null;throw e});
   return pdfReady;
 }
 const toBlob=(c,q=.85)=>new Promise(ok=>c.toBlob(ok,'image/jpeg',q));
@@ -543,8 +673,8 @@ async function pdfRead(file,maxImg){
   for(let i=1;i<=Math.min(pdf.numPages,30);i++){
     const p=await pdf.getPage(i);
     const tc=await p.getTextContent();text+='\n--- page '+i+' ---\n'+tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('');
-    if(images.length<maxImg){
-      const v1=p.getViewport({scale:1}),sc=Math.min(2.2,1600/v1.width),vp=p.getViewport({scale:sc});
+    if(images.length<Math.max(1,maxImg)){
+      const v1=p.getViewport({scale:1}),vp=p.getViewport({scale:Math.min(2.2,1600/v1.width)});
       const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
       const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
       await p.render({canvasContext:ctx,viewport:vp}).promise;images.push(await toBlob(c));
@@ -555,58 +685,73 @@ async function pdfRead(file,maxImg){
 async function shrink(file){
   try{
     let src;try{src=await createImageBitmap(file,{imageOrientation:'from-image'})}catch{src=await new Promise((ok,ko)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=ko;im.src=URL.createObjectURL(file)})}
-    const w=src.width,h=src.height,k=Math.min(1,2000/Math.max(w,h));
-    const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+    const k=Math.min(1,2000/Math.max(src.width,src.height)),c=document.createElement('canvas');
+    c.width=Math.round(src.width*k);c.height=Math.round(src.height*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);
     return await toBlob(c,.86)||file;
   }catch{return file}
 }
+async function sha(file){try{const h=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('')}catch{return ''}}
 function prompt(name,text,nImg){
   const cats=Object.entries(CATS).map(([k,l])=>'- '+k+' : '+l.map(x=>x[0]+' ('+x[1]+')').join(', ')).join('\n');
-  return 'Tu es l\'assistant comptable d\'une personne qui loue un appartement meublé en courte durée (type Airbnb) sous le statut LMNP, au régime réel. Exercice en cours : '+S.year+'.\n'+
+  return 'Tu es l\'assistant comptable d\'une personne qui loue un appartement meublé en courte durée (type Airbnb), consacré à 100 % à la location, sous le statut LMNP au régime réel, en France. Exercice en cours : '+S.year+'.\n'+
   'Voici un justificatif nommé « '+name+' »'+(nImg?' : '+nImg+' image(s) jointe(s)':'')+(text?(nImg?', et son texte extrait plus bas':' : son texte est plus bas'):'')+'.\n'+
-  'Prépare les écritures comptables à enregistrer.\n\nRègles :\n'+
+  'Prépare les écritures comptables et dis, selon le droit fiscal français (BIC, CGI), si chacune est déductible.\n\nRègles :\n'+
   '- Montants en euros TTC (le loueur n\'est pas assujetti à la TVA), toujours positifs.\n'+
   '- "recette" : revenus de location. Pour un relevé, un récapitulatif de versements ou un export Airbnb / Booking / Abritel : une recette par mois (date = dernier jour du mois) pour le montant BRUT payé par les voyageurs pour les nuitées et le ménage, hors taxe de séjour collectée et reversée par la plateforme ; et une charge "plateforme" par mois pour les frais de service prélevés à l\'hôte. Si seul le montant versé net apparaît, mets-le en recette avec confiance "basse" et explique-le.\n'+
-  '- "immo" : achat d\'un meuble, appareil ou équipement dont le prix unitaire dépasse 600 € HT, ou travaux d\'amélioration ou de rénovation lourde ; indique "duree" en années (mobilier 7, électroménager 5, informatique et TV 3, travaux 10).\n'+
-  '- "charge" : toute autre dépense liée à la location. Petits achats de moins de 600 € HT l\'unité : "fournitures".\n'+
+  '- "immo" : achat d\'un meuble, appareil ou équipement dont la valeur unitaire dépasse 500 € HT, ou travaux d\'amélioration, de rénovation lourde ou d\'agrandissement ; indique "duree" en années (mobilier 7, électroménager 5, informatique et TV 3, travaux 10).\n'+
+  '- "charge" : toute autre dépense liée à la location. Objets de 500 € HT ou moins l\'unité : "fournitures". Entretien et réparations : "entretien".\n'+
   '- Tableau d\'amortissement d\'emprunt : seulement les intérêts de '+S.year+' ("interets") et l\'assurance emprunteur de '+S.year+' ("assur_pret"), une écriture chacun au 31/12 ; jamais le capital remboursé.\n'+
-  '- Avis de taxe foncière : "taxes". La taxe d\'habitation n\'est pas déductible : garde-la avec confiance "basse" et dis-le dans "remarque".\n'+
-  '- Un ticket qui mélange des catégories : une écriture par catégorie. Un achat qui paraît personnel (alimentation, vêtements…) : garde-le avec confiance "basse" et explique pourquoi.\n'+
+  '- NON déductibles ("deductible":"non", avec le motif) : taxe d\'habitation, amendes et pénalités (art. 39-2 CGI), impôt sur le revenu et prélèvements sociaux, capital d\'emprunt, dépôts de garantie, dépenses personnelles (courses alimentaires pour soi, vêtements, loisirs), cotisations au fonds de travaux ALUR tant que les travaux ne sont pas réalisés. Taxe de séjour collectée : ni recette ni charge.\n'+
+  '- "partiel" avec "part_deductible" en % si seule une partie concerne la location (par exemple un ticket qui mélange courses perso et produits pour le logement : fais plutôt une écriture par partie).\n'+
+  '- Un ticket qui mélange des catégories : une écriture par catégorie. En cas de doute sur le caractère professionnel : confiance "basse" et explication dans "remarque".\n'+
   '- Date au format AAAA-MM-JJ : celle de la facture ou du paiement.\n'+
   '- Si une valeur est illisible, donne ta meilleure estimation avec confiance "basse".\n\n'+
   'Catégories (champ "categorie") :\n'+cats+'\n\n'+
-  'Réponds uniquement avec ce JSON :\n{"document":"nature du document en quelques mots","ecritures":[{"type":"charge","date":"'+S.year+'-03-14","fournisseur":"IKEA","libelle":"Draps et serviettes","montant":89.9,"categorie":"fournitures","duree":null,"confiance":"haute","remarque":""}]}\n'+
+  'Réponds uniquement avec ce JSON :\n{"document":"nature du document en quelques mots","ecritures":[{"type":"charge","date":"'+S.year+'-03-14","fournisseur":"IKEA","libelle":"Draps et serviettes","montant":89.9,"categorie":"fournitures","duree":null,"deductible":"oui","part_deductible":100,"motif":"","confiance":"haute","remarque":""}]}\n'+
   'Si le document ne contient rien à comptabiliser, renvoie "ecritures": [] et explique-le dans "document".'+
   (text?'\n\nTexte extrait du document :\n'+text.slice(0,60000):'');
 }
 function normEntry(e){
   const kind=['recette','charge','immo'].includes(e?.type)?e.type:'charge';
   const cat=(CATS[kind].find(x=>x[0]===e?.categorie)||CATS[kind][CATS[kind].length-1])[0];
+  const ded=['oui','non','partiel'].includes(e?.deductible)?e.deductible:'';
+  const motif=String(e?.motif||'').slice(0,300),rem=String(e?.remarque||'').slice(0,300);
   return {kind,date:isDate(e?.date)?e.date:today(),label:String(e?.libelle||'').slice(0,140),fournisseur:String(e?.fournisseur||'').slice(0,100),
-    montant:Math.abs(num(e?.montant)),cat,duree:kind==='immo'?(num(e?.duree)||catDur(cat)):'',conf:['haute','moyenne','basse'].includes(e?.confiance)?e.confiance:'moyenne',remarque:String(e?.remarque||'').slice(0,300)};
+    montant:Math.abs(num(e?.montant)),cat,duree:kind==='immo'?(num(e?.duree)||catDur(cat)):'',ded,pct:ded==='partiel'?Math.max(0,Math.min(100,num(e?.part_deductible))):'',
+    conf:['haute','moyenne','basse'].includes(e?.confiance)?e.confiance:'moyenne',remarque:[motif,rem].filter(Boolean).join(' — ')};
 }
-const blank=()=>({kind:'charge',date:today(),label:'',fournisseur:'',montant:'',cat:'fournitures',duree:'',conf:'',remarque:''});
+const blank=()=>({kind:'charge',date:today(),label:'',fournisseur:'',montant:'',cat:'fournitures',duree:'',ded:'',pct:'',conf:'',remarque:''});
 const ERR={not_granted:'Lecture par Claude non autorisée : complète l\'écriture à la main.',sampling_disabled:'Lecture par Claude indisponible sur ce compte : complète à la main.',rate_limited:'Trop de lectures d\'un coup : réessaie dans un moment.',image_rejected:'Image illisible : reprends la photo, bien à plat et éclairée.',invalid_json:'Réponse illisible : réessaie.',refused:'Claude n\'a pas pu traiter ce document : complète à la main.',prompt_too_large:'Document trop long : envoie seulement les pages utiles.',images_unavailable:'Lecture des photos indisponible ici : complète à la main.',session_expired:'Reconnecte-toi à Claude puis réessaie.'};
 
 let queue=Promise.resolve();
-function addFiles(files){for(const f of files){const p={pid:newId(),file:f,name:f.name||'photo',status:'wait',msg:'En attente…',entries:[]};S.pending.unshift(p);renderPend();queue=queue.then(()=>readFile(p))}}
+function addFiles(files){
+  if(READONLY){toast(NOACCESS);return}
+  for(const f of files){const p={pid:newId(),file:f,name:f.name||'photo',status:'wait',msg:'En attente…',entries:[]};S.pending.unshift(p);renderPend();queue=queue.then(()=>readFile(p))}
+}
+function uploadKeep(p,keep,fallback){
+  if(!ASSETS||!keep||p.asset)return;
+  ASSETS.upload(keep).then(a=>{p.asset=a.id}).catch(()=>{if(fallback)ASSETS.upload(fallback).then(a=>{p.asset=a.id}).catch(()=>{})});
+}
 async function readFile(p){
   const f=p.file,isPdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name),isImg=/^image\//.test(f.type),maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;
   p.status='wait';p.msg='Préparation…';renderPend();
+  if(p.hash===undefined)p.hash=await sha(f);
+  if(p.hash&&!p.force){
+    const prev=S.ops.find(o=>o.hash===p.hash),twin=S.pending.find(x=>x!==p&&x.hash===p.hash);
+    if(prev||twin){p.status='dupfile';p.msg=prev?'Ce document est déjà enregistré : « '+(prev.label||'')+' » du '+frDate(prev.date)+', '+E(prev.montant)+'.':'Ce document est déjà en cours de lecture juste au-dessus.';renderPend();return}
+  }
   try{
-    let images=[],text='',keep=null,kt='';
-    if(isPdf){p.msg='Lecture du PDF…';renderPend();const r=await pdfRead(f,maxImg);text=r.text;images=r.images;keep=f;kt='pdf';if(text.replace(/\s|-|page \d+/g,'').length>1500)images=images.slice(0,2)}
-    else if(isImg){images=[await shrink(f)];keep=images[0];kt='image'}
-    else{text=(await f.text()).slice(0,120000)}
-    if(ASSETS&&keep&&!p.asset){ASSETS.upload(keep).then(a=>{p.asset=a.id;p.assetType=kt}).catch(()=>{})}
+    let images=[],text='';
+    if(isPdf){p.msg='Lecture du PDF…';renderPend();const r=await pdfRead(f,maxImg);text=r.text;images=r.images;if(text.replace(/\s|-|page \d+/g,'').length>1500)images=images.slice(0,2);uploadKeep(p,f,images[0])}
+    else if(isImg){images=[await shrink(f)];uploadKeep(p,images[0])}
+    else text=(await f.text()).slice(0,120000);
     const useImg=IMG&&images.length?images.slice(0,maxImg):[];
     if(!SAMPLE||(!useImg.length&&!text.trim())){p.status='ready';p.msg=SAMPLE?'Lecture d\'image indisponible ici : complète l\'écriture.':'Complète l\'écriture à la main.';p.entries=[blank()];renderPend();return}
     p.msg='Claude lit le document…';renderPend();
     const opts={modelTier:'default'};if(useImg.length)opts.images=useImg;
     const r=await SAMPLE.json(prompt(p.name,text,useImg.length),opts);
-    const list=Array.isArray(r?.ecritures)?r.ecritures:[];
     p.doc=String(r?.document||'').slice(0,120);
-    p.entries=list.map(normEntry);p.status='ready';
+    p.entries=(Array.isArray(r?.ecritures)?r.ecritures:[]).map(normEntry);p.status='ready';
     p.msg=p.entries.length?'Vérifie puis enregistre.':'Rien à comptabiliser trouvé'+(p.doc?' ('+p.doc+')':'')+'. Ajoute une écriture à la main si besoin.';
   }catch(e){
     p.status='error';p.msg=ERR[e?.code]||(e?.message==='script'?'Lecteur PDF non chargé : vérifie ta connexion.':'La lecture a échoué : réessaie ou complète à la main.');
@@ -614,8 +759,12 @@ async function readFile(p){
   }
   renderPend();
 }
+const entOp=(p,e)=>({id:'',kind:e.kind,date:e.date,label:e.label,fournisseur:e.fournisseur,montant:num(e.montant),cat:e.cat,ded:e.ded,pct:e.pct,note:e.remarque,hash:p.hash});
 function entForm(p,e,i){
-  const id=p.pid+'_'+i,opts=CATS[e.kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===e.cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');
+  const opts=CATS[e.kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===e.cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');
+  const o=entOp(p,e),others=S.pending.flatMap(x=>x.entries.filter(y=>y!==e).map(y=>({...entOp(x,y),hash:x===p?'':x.hash,label:y.label+' (à enregistrer)'})));
+  const dups=[...dupsOf(o,S.ops),...dupsOf(o,others)];
+  const auto=checks(o).some(x=>x.lvl==='non')?'non':'oui',ded=e.ded||auto;
   return '<div class="ent" data-pid="'+p.pid+'" data-i="'+i+'">'+
     '<label>Type<select data-f="kind">'+Object.entries(KIND).map(([k,l])=>'<option value="'+k+'"'+(k===e.kind?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
     '<label>Date<input type="date" data-f="date" value="'+esc(e.date)+'"></label>'+
@@ -624,27 +773,36 @@ function entForm(p,e,i){
     '<label>Montant TTC, €<input data-f="montant" inputmode="decimal" value="'+esc(e.montant)+'"></label>'+
     '<label class="w3">Catégorie<select data-f="cat">'+opts+'</select></label>'+
     (e.kind==='immo'?'<label>Durée (ans)<input data-f="duree" inputmode="decimal" value="'+esc(e.duree)+'"></label>':'')+
-    '<div class="acts w6" style="align-items:center">'+(e.conf?'<span class="badge '+esc(e.conf)+'">Confiance '+esc(e.conf)+'</span>':'')+(e.remarque?'<span class="note">'+esc(e.remarque)+'</span>':'')+
+    '<label>Déductible<select data-f="ded">'+Object.entries({oui:'Oui',partiel:'En partie',non:'Non'}).map(([k,l])=>'<option value="'+k+'"'+(k===ded?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+    (ded==='partiel'?'<label>Part (%)<input data-f="pct" inputmode="decimal" value="'+esc(e.pct)+'"></label>':'')+
+    '<div class="w6"><ul class="flags">'+flagsHtml(o,dups)+'</ul></div>'+
+    '<div class="acts w6">'+(e.conf?'<span class="badge '+esc(e.conf)+'">Lecture : confiance '+esc(e.conf)+'</span>':'')+(e.remarque?'<span class="note">'+esc(e.remarque)+'</span>':'')+
     '<span style="flex:1"></span><button type="button" class="ghost" data-act="drop">Retirer</button><button type="button" class="pri" data-act="save">Enregistrer</button></div></div>';
 }
 function renderPend(){
-  $('#pend').innerHTML=S.pending.map(p=>'<div class="card'+(p.status==='wait'?' wait':'')+'" data-card="'+p.pid+'"><div class="hd"><b>'+esc(p.name)+(p.doc?' · '+esc(p.doc):'')+'</b>'+
+  $('#pend').innerHTML=S.pending.map(p=>'<div class="card'+(p.status==='wait'?' wait':'')+'"><div class="hd"><b>'+esc(p.name)+(p.doc?' · '+esc(p.doc):'')+'</b>'+
     '<span class="acts">'+(p.status==='error'?'<button type="button" data-act="retry" data-pid="'+p.pid+'">Réessayer</button>':'')+
-    (p.status!=='wait'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
+    (p.status==='dupfile'?'<button type="button" data-act="force" data-pid="'+p.pid+'">Lire quand même</button>':'')+
+    (p.status==='ready'||p.status==='error'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
     '<button type="button" class="ghost" data-act="close" data-pid="'+p.pid+'">'+(p.status==='wait'?'Masquer':'Ignorer')+'</button></span></div>'+
-    '<p class="note" role="status">'+esc(p.msg)+'</p>'+(p.status==='wait'?'':p.entries.map((e,i)=>entForm(p,e,i)).join(''))+'</div>').join('');
+    '<p class="note" role="status">'+(p.status==='dupfile'?'<span class="badge dup">Doublon</span> ':'')+esc(p.msg)+'</p>'+(p.status==='wait'||p.status==='dupfile'?'':p.entries.map((e,i)=>entForm(p,e,i)).join(''))+'</div>').join('');
 }
 const findP=pid=>S.pending.find(p=>p.pid===pid);
+let pendT=null;
 $('#pend').addEventListener('input',ev=>{
   const row=ev.target.closest('.ent');if(!row)return;const p=findP(row.dataset.pid);if(!p)return;const e=p.entries[+row.dataset.i],f=ev.target.dataset.f;
   e[f]=ev.target.value;
-  if(f==='kind'){e.cat=CATS[e.kind][0][0];e.duree=e.kind==='immo'?catDur(e.cat):'';renderPend()}
-  if(f==='cat'&&e.kind==='immo'){e.duree=catDur(e.cat);renderPend()}
+  if(f==='kind'){e.cat=CATS[e.kind][0][0];e.duree=e.kind==='immo'?catDur(e.cat):''}
+  if(f==='cat'&&e.kind==='immo')e.duree=catDur(e.cat);
+  if(ev.target.tagName==='SELECT')renderPend();
+  else{clearTimeout(pendT);pendT=setTimeout(()=>{const a=document.activeElement,key=a?.closest('.ent')&&[a.closest('.ent').dataset.pid,a.closest('.ent').dataset.i,a.dataset.f];renderPend();if(key){const n=document.querySelector('.ent[data-pid="'+key[0]+'"][data-i="'+key[1]+'"] [data-f="'+key[2]+'"]');if(n){n.focus();try{const l=n.value.length;n.setSelectionRange(l,l)}catch{}}}},700)}
 });
 async function saveEntry(p,i){
   const e=p.entries[i];
   if(!isDate(e.date)||!(num(e.montant)>0)){toast('Indique une date et un montant.');return false}
-  const op={id:newId(),kind:e.kind,date:e.date,label:e.label||catLabel(e.kind,e.cat),fournisseur:e.fournisseur||'',montant:Math.round(num(e.montant)*100)/100,cat:e.cat,duree:e.kind==='immo'?(num(e.duree)||catDur(e.cat)):'',note:e.remarque||'',asset:p.asset||'',source:p.name,created:new Date().toISOString()};
+  const o0=entOp(p,e),ded=e.ded||(checks(o0).some(x=>x.lvl==='non')?'non':'oui');
+  const op={id:newId(),kind:e.kind,date:e.date,label:e.label||catLabel(e.kind,e.cat),fournisseur:e.fournisseur||'',montant:Math.round(num(e.montant)*100)/100,cat:e.cat,
+    duree:e.kind==='immo'?(num(e.duree)||catDur(e.cat)):'',ded,pct:ded==='partiel'?num(e.pct):'',note:e.remarque||'',asset:p.asset||'',hash:p.hash||'',source:p.name,created:new Date().toISOString()};
   try{await putOp(op)}catch{return false}
   p.entries.splice(i,1);
   if(!p.entries.length)S.pending=S.pending.filter(x=>x!==p);
@@ -653,9 +811,10 @@ async function saveEntry(p,i){
 $('#pend').addEventListener('click',async ev=>{
   const b=ev.target.closest('button[data-act]');if(!b)return;
   const row=b.closest('.ent'),p=findP(b.dataset.pid||row?.dataset.pid);if(!p)return;const act=b.dataset.act;
-  if(act==='close'){S.pending=S.pending.filter(x=>x!==p)}
-  else if(act==='add'){p.entries.push(blank())}
+  if(act==='close')S.pending=S.pending.filter(x=>x!==p);
+  else if(act==='add')p.entries.push(blank());
   else if(act==='retry'){p.entries=[];queue=queue.then(()=>readFile(p))}
+  else if(act==='force'){p.force=true;queue=queue.then(()=>readFile(p))}
   else if(act==='drop'){p.entries.splice(+row.dataset.i,1);if(!p.entries.length)S.pending=S.pending.filter(x=>x!==p)}
   else if(act==='save'){b.disabled=true;if(await saveEntry(p,+row.dataset.i))toast('Écriture enregistrée.');else b.disabled=false}
   else if(act==='saveall'){b.disabled=true;let n=0;while(p.entries.length){if(!await saveEntry(p,0))break;n++}toast(n+' écriture'+(n>1?'s':'')+' enregistrée'+(n>1?'s':'')+'.')}
@@ -674,23 +833,27 @@ $('#jAdd').onclick=()=>openDlg(null);
 /* ---------- fenêtre d'édition ---------- */
 let editing=null,delArmed=false;
 function dCats(kind,cat){$('#d_cat').innerHTML=CATS[kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');$('#d_dureeL').hidden=kind!=='immo'}
+function dDraft(){return {...(editing||{}),kind:$('#d_kind').value,cat:$('#d_cat').value,date:$('#d_date').value,label:$('#d_label').value,fournisseur:$('#d_four').value,montant:num($('#d_montant').value),ded:$('#d_ded').value,pct:$('#d_pct').value,note:$('#d_note').value}}
+function dFlags(){const o=dDraft();$('#d_pctL').hidden=o.ded!=='partiel';$('#d_flags').innerHTML=flagsHtml(o)}
 function openDlg(op){
   editing=op;delArmed=false;const o=op||{kind:'charge',date:today(),cat:'fournitures'};
   $('#dTitle').textContent=op?'Modifier l\'écriture':'Nouvelle écriture';
   $('#d_kind').value=o.kind;dCats(o.kind,o.cat);
   $('#d_date').value=o.date||'';$('#d_label').value=o.label||'';$('#d_four').value=o.fournisseur||'';$('#d_montant').value=o.montant??'';$('#d_duree').value=o.duree||(o.kind==='immo'?catDur(o.cat):'');$('#d_note').value=o.note||'';
+  $('#d_ded').value=op?dedOf(op):'oui';$('#d_pct').value=o.pct||'';
   $('#d_just').innerHTML=o.asset?'Justificatif : <a href="/_blob/'+encodeURIComponent(o.asset)+'" target="_blank" rel="noopener">ouvrir</a>'+(o.source?' ('+esc(o.source)+')':''):'';
   $('#dDel').hidden=!op;$('#dDel').textContent='Supprimer';
-  $('#dlg').showModal();
+  dFlags();$('#dlg').showModal();
 }
-$('#d_kind').onchange=e=>{dCats(e.target.value,CATS[e.target.value][0][0]);if(e.target.value==='immo')$('#d_duree').value=catDur($('#d_cat').value)};
-$('#d_cat').onchange=e=>{if($('#d_kind').value==='immo')$('#d_duree').value=catDur(e.target.value)};
+$('#df').addEventListener('input',dFlags);
+$('#d_kind').onchange=e=>{dCats(e.target.value,CATS[e.target.value][0][0]);if(e.target.value==='immo')$('#d_duree').value=catDur($('#d_cat').value);dFlags()};
+$('#d_cat').onchange=e=>{if($('#d_kind').value==='immo')$('#d_duree').value=catDur(e.target.value);dFlags()};
 $('#dCancel').onclick=()=>$('#dlg').close();
 $('#df').addEventListener('submit',async e=>{
   e.preventDefault();
-  const kind=$('#d_kind').value,cat=$('#d_cat').value,m=num($('#d_montant').value),date=$('#d_date').value;
+  const kind=$('#d_kind').value,cat=$('#d_cat').value,m=num($('#d_montant').value),date=$('#d_date').value,ded=$('#d_ded').value;
   if(!isDate(date)||!(m>0)){toast('Indique une date et un montant.');return}
-  const op={...(editing||{id:newId(),created:new Date().toISOString(),asset:'',source:'saisie'}),kind,cat,date,label:$('#d_label').value.trim()||catLabel(kind,cat),fournisseur:$('#d_four').value.trim(),montant:Math.round(m*100)/100,duree:kind==='immo'?(num($('#d_duree').value)||catDur(cat)):'',note:$('#d_note').value.trim()};
+  const op={...(editing||{id:newId(),created:new Date().toISOString(),asset:'',hash:'',source:'saisie'}),kind,cat,date,label:$('#d_label').value.trim()||catLabel(kind,cat),fournisseur:$('#d_four').value.trim(),montant:Math.round(m*100)/100,duree:kind==='immo'?(num($('#d_duree').value)||catDur(cat)):'',ded,pct:ded==='partiel'?num($('#d_pct').value):'',note:$('#d_note').value.trim()};
   try{await putOp(op);$('#dlg').close();toast(editing?'Écriture modifiée.':'Écriture ajoutée.')}catch{}
 });
 $('#dDel').onclick=async()=>{
@@ -698,32 +861,40 @@ $('#dDel').onclick=async()=>{
   const op=editing;$('#dlg').close();
   try{await delOp(op.id);toast('Écriture supprimée.',()=>putOp(op))}catch{toast('Suppression impossible.')}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b){const op=S.ops.find(o=>o.id===b.dataset.edit);if(op)openDlg(op)}});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-edit],[data-okdup],[data-okctl]');if(!b)return;
+  if(b.dataset.edit){const op=S.ops.find(o=>o.id===b.dataset.edit);if(op)openDlg(op);return}
+  b.disabled=true;
+  try{
+    if(b.dataset.okdup){for(const id of b.dataset.okdup.split('|')){const op=S.ops.find(o=>o.id===id);if(op)await putOp({...op,okDup:true})}toast('Noté : pas un doublon.')}
+    if(b.dataset.okctl){const op=S.ops.find(o=>o.id===b.dataset.okctl);if(op){await putOp({...op,okCtl:true});toast('Noté comme vérifié.')}}
+  }catch{b.disabled=false}
+});
 
 /* ---------- exports ---------- */
 let tT=null;
 function toast(msg,undo){
   const t=$('#toast');$('#toastT').textContent=msg;const b=$('#toastB');b.hidden=!undo;b.onclick=()=>{undo();t.style.display='none'};
-  t.style.display='flex';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',undo?7000:3500);
+  t.style.display='flex';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',undo?7000:4000);
 }
 function csv(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const L=sortOps(opsOfYear(S.year)).reverse();
-  return '﻿'+['Date;Type;Catégorie;Libellé;Fournisseur;Montant TTC;Durée amort.;Note',...L.map(o=>[frDate(o.date),KIND[o.kind],catLabel(o.kind,o.cat),o.label,o.fournisseur,String(num(o.montant)).replace('.',','),o.duree||'',o.note].map(q).join(';'))].join('\r\n');
+  return '﻿'+['Date;Type;Catégorie;Libellé;Fournisseur;Montant TTC;Déductible;Montant retenu;Durée amort.;Note',...L.map(o=>[frDate(o.date),KIND[o.kind],catLabel(o.kind,o.cat),o.label,o.fournisseur,String(num(o.montant)).replace('.',','),DED[dedOf(o)],String(Math.round(num(o.montant)*factor(o)*100)/100).replace('.',','),o.duree||'',o.note].map(q).join(';'))].join('\r\n');
 }
 async function save(filename,data,fallback){
   if(!DL){try{await navigator.clipboard.writeText(fallback??data);toast('Copié dans le presse-papiers.')}catch{toast('Téléchargement indisponible ici.')}return}
-  try{await DL.save({filename,data});toast('Fichier enregistré.')}catch(e){if(e?.code!=='declined')toast(e?.code==='host_unavailable'?'Ouvre l\'outil dans un navigateur pour télécharger.':'Téléchargement impossible.')}
+  try{await DL.save({filename,data});toast('Fichier enregistré.')}catch(e){if(e?.code!=='declined')toast(e?.code==='host_unavailable'?'Ouvre l\'appli dans un navigateur pour télécharger.':'Téléchargement impossible.')}
 }
 $('#jCsv').onclick=()=>save('journal-lmnp-'+S.year+'.csv',csv());
 function summary(){
   const r=compute(S.year);
-  return ['Compta LMNP — exercice '+S.year+(S.set.nom?' — '+S.set.nom:''),'Recettes : '+E(r.rec),'Charges : '+E(r.chg),'Dotations aux amortissements : '+E(r.dot),'Amortissements déduits : '+E(r.ded),(r.res<0?'Déficit : ':'Résultat fiscal : ')+E(r.res),r.imput>0?'Déficits antérieurs imputés : '+E(r.imput)+' — imposable : '+E(r.imposable):'','Amortissements en réserve au 31/12 : '+E(r.ardEnd)].filter(Boolean).join('\n');
+  return ['Compta LMNP — exercice '+S.year+(S.set.nom?' — '+S.set.nom:''),'Recettes : '+E(r.rec),'Charges déductibles : '+E(r.chg),'Dépenses non déductibles écartées : '+E(r.nonDed),'Dotations aux amortissements : '+E(r.dot),'Amortissements déduits : '+E(r.ded),(r.res<0?'Déficit : ':'Résultat fiscal : ')+E(r.res),r.imput>0?'Déficits antérieurs imputés : '+E(r.imput)+' — imposable : '+E(r.imposable):'','Amortissements en réserve au 31/12 : '+E(r.ardEnd)].filter(Boolean).join('\n');
 }
 $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Résumé copié.')}catch{toast('Copie impossible ici.')}};
 $('#bDl').onclick=()=>{
   const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
-  const html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bilan LMNP '+S.year+'</title><style>'+css+'</style></head><body><main class="wrap"><h1 style="margin-top:24px">Bilan LMNP '+S.year+'</h1><p>'+esc(S.set.nom||'')+(S.set.adresse?' · '+esc(S.set.adresse):'')+'</p>'+$('#bilan').innerHTML+'<section><h3>Journal '+S.year+'</h3><table class="stack"><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="n">Montant</th><th></th></tr></thead><tbody>'+sortOps(opsOfYear(S.year)).reverse().map(o=>opRow(o,false)).join('')+'</tbody></table></section></main></body></html>';
+  const html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bilan LMNP '+S.year+'</title><style>'+css+'</style></head><body><main class="wrap"><h1 style="margin-top:24px">Bilan LMNP '+S.year+'</h1><p>'+esc(S.set.nom||'')+(S.set.adresse?' · '+esc(S.set.adresse):'')+'</p>'+$('#bilan').innerHTML.replace(/<button[^>]*>[^<]*<\/button>/g,'')+'<section><h3>Journal '+S.year+'</h3><table class="stack"><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="n">Montant</th><th></th></tr></thead><tbody>'+sortOps(opsOfYear(S.year)).reverse().map(o=>opRow(o,false)).join('')+'</tbody></table></section></main></body></html>';
   save('bilan-lmnp-'+S.year+'.html',html,summary());
 };
 
@@ -732,12 +903,14 @@ const VIEWS=['ajouter','journal','bilan','bien'];
 function route(){
   const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'ajouter';
   for(const el of document.querySelectorAll('[data-view]'))el.hidden=el.id!=='v-'+v;
-  for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v),a.getAttribute('href')==='#'+v&&a.setAttribute('aria-current','page');
+  for(const a of document.querySelectorAll('nav.tabs a')){if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
   if(v==='bien')fillBien();
 }
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 $('#year').onchange=e=>{S.year=+e.target.value;render();fillBien()};
 $('#q').oninput=renderJournal;$('#kf').onchange=renderJournal;
+try{if(!localStorage.getItem('lmnp-install-ok'))$('#install').hidden=false}catch{}
+$('#installX').onclick=()=>{$('#install').hidden=true;try{localStorage.setItem('lmnp-install-ok','1')}catch{}};
 
 route();render();fillBien();
 boot().catch(()=>{if(MODE==='wait')localLoad()});
