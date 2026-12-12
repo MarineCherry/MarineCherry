@@ -750,26 +750,35 @@ $('#fPret').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!S.setReady)return;
   const msg=$('#pretMsg'),btn=$('#importPret');btn.disabled=true;msg.textContent='Lecture de l\'offre…';
   try{
-    const maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;let text='',images=[];
-    if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){const r=await pdfRead(f,30);const rich=r.text.replace(/\s|-|page \d+/g,'').length;text=rich>200?r.text:'';images=rich>3000?[]:r.images}
-    else images=[await shrink(f)];
-    if(!text.trim()&&!(IMG&&images.length))throw {code:'images_unavailable'};
+    const maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;let text='',images=[],pdf=null,nPages=0;
+    if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
+      msg.textContent='Ouverture du PDF…';pdf=await pdfOpen(f);nPages=Math.min(pdf.numPages,30);
+      const t=await pdfText(pdf),rich=t.replace(/\s|-|page \d+/g,'').length;text=rich>200?t:'';
+      if(rich<=3000&&maxImg)for(let i=1;i<=Math.min(nPages,maxImg);i++){msg.textContent='Préparation de la page '+i+'…';images.push(await pdfImg(pdf,i))}
+    }else images=[await shrink(f)];
+    if(!text&&!(IMG&&images.length))throw {code:'images_unavailable'};
     const ask=(imgs,from,total)=>{const opts={modelTier:'default'};if(imgs.length)opts.images=imgs;
       return SAMPLE.json('Voici une offre de prêt immobilier française'+(imgs.length?' : pages '+from+' à '+(from+imgs.length-1)+(total?' sur '+total:'')+' en image':'')+(text?', texte extrait plus bas':'')+'.\n'+
       'Une offre peut contenir PLUSIEURS prêts (prêt principal, prêt à taux zéro, prêt travaux, prêt relais, prêt employeur…), chacun avec sa propre rubrique « Désignation du crédit », son montant, son taux et sa durée. Liste-les TOUS, un objet par prêt, même s\'ils sont sur des pages différentes. Indique aussi combien de prêts l\'offre annonce au total (récapitulatif, plan de financement) dans "prets_annonces".\n'+
       'Réponds uniquement avec ce JSON :\n{"prets_annonces":2,"prets":[{"nom":"intitulé court du prêt","montant":83134,"taux":3.25,"duree_mois":240,"premiere_echeance":"AAAA-MM-JJ ou null si la date n\'est pas écrite","frais_dossier":474.05,"frais_garantie":792.26,"assurance":{"mode":"paliers | fixe | taux | aucune","pas_mois":12,"paliers":[1.85,1.91],"mensuel":null,"taux_annuel":null,"cout_total":382.56},"deblocage_progressif":true,"remarque":""}]}\n'+
       'Règles : taux = taux nominal hors assurance, en %. Assurance = prime mensuelle de l\'emprunteur pour CE prêt (garanties de base, plus les options si un montant y figure) ; s\'il y a plusieurs assurés, additionne leurs primes palier par palier. "paliers" = montant mensuel de chaque palier dans l\'ordre ; si certains paliers ne sont pas lisibles ici, donne ceux que tu vois et dis-le dans "remarque". "deblocage_progressif" = true si les fonds sont versés en plusieurs fois (travaux, VEFA). Frais globaux à plusieurs prêts : mets-les sur le premier. Si ces pages ne décrivent aucun prêt, renvoie "prets": []. N\'invente aucune valeur absente : null.'+
       (text?'\n\nTexte extrait (toutes les pages) :\n'+text.slice(0,120000):''),opts)};
-    let found=[],annonces=0;
-    if(text||images.length<=maxImg){msg.textContent='Claude lit l\'offre de prêt…';const r=await ask(IMG&&images.length?images.slice(0,maxImg):[],1,0);found=Array.isArray(r?.prets)?r.prets:[];annonces=num(r?.prets_annonces)}
+    let found=[],annonces=0;const fails=[];
+    const FATAL=['not_granted','sampling_disabled','session_expired','images_unavailable','not_declared','capability_disabled','capability_removed'];
+    const take=r=>{found.push(...(Array.isArray(r?.prets)?r.prets:[]));annonces=Math.max(annonces,num(r?.prets_annonces))};
+    if(text||!pdf||nPages<=maxImg){msg.textContent='Claude lit l\'offre de prêt…';take(await ask(IMG&&images.length?images.slice(0,maxImg):[],1,0))}
     else{
-      const step=Math.max(1,maxImg-1);
-      for(let k=0;k<images.length;k+=step){
-        const part=images.slice(k,k+maxImg);msg.textContent='Claude lit l\'offre : pages '+(k+1)+' à '+(k+part.length)+' sur '+images.length+'…';
-        const r=await ask(part,k+1,images.length);found.push(...(Array.isArray(r?.prets)?r.prets:[]));annonces=Math.max(annonces,num(r?.prets_annonces));
-        if(k+maxImg>=images.length)break;
+      images=[];const step=Math.max(1,maxImg-1);
+      for(let k=1;k<=nPages;k+=step){
+        const last=Math.min(nPages,k+maxImg-1),part=[];
+        for(let i=k;i<=last;i++){msg.textContent='Préparation de la page '+i+' sur '+nPages+'…';part.push(await pdfImg(pdf,i))}
+        msg.textContent='Claude lit l\'offre : pages '+k+' à '+last+' sur '+nPages+'…';
+        try{take(await ask(part,k,nPages))}catch(e){if(FATAL.includes(e?.code))throw e;fails.push('pages '+k+' à '+last+' ('+(e?.code||'erreur')+')')}
+        if(last>=nPages)break;
       }
     }
+    try{pdf?.destroy?.()}catch{}
+    if(!found.length&&fails.length)throw {code:'chunks',detail:fails.join(', ')};
     const same=(a,b)=>Math.abs(num(a.montant)-num(b.montant))<=1&&Math.abs(num(a.taux)-num(b.taux))<.0005;
     const P=[];
     for(const x of found){if(!(num(x?.montant)>0))continue;const y=P.find(z=>same(z,x));
@@ -796,8 +805,8 @@ $('#fPret').addEventListener('change',async e=>{
       if(x.remarque)notes.push(nm+' : '+String(x.remarque).slice(0,300));
     }
     setLoans(L);saveSet();fillBien(true);
-    msg.textContent=(added?added+' prêt'+(added>1?'s':'')+' ajouté'+(added>1?'s':'')+'. Vérifie les chiffres. ':'Aucun nouveau prêt. ')+(annonces>P.length?'Attention : l\'offre annonce '+annonces+' prêts mais '+P.length+' seulement ont pu être lus. Le second est peut-être dans un autre document (offre séparée) : importe-le, ou ajoute-le à la main. ':'')+notes.join(' ');
-  }catch(err){msg.textContent=err?.code==='empty'?'Aucun prêt trouvé dans ce document.':(ERR[err?.code]||'La lecture a échoué : réessaie ou saisis le prêt à la main.')}
+    msg.textContent=(fails.length?'Pages non lues : '+fails.join(', ')+'. Relance la lecture pour les reprendre (les prêts déjà ajoutés ne seront pas doublés). ':'')+(added?added+' prêt'+(added>1?'s':'')+' ajouté'+(added>1?'s':'')+'. Vérifie les chiffres. ':'Aucun nouveau prêt. ')+(annonces>P.length?'Attention : l\'offre annonce '+annonces+' prêts mais '+P.length+' seulement ont pu être lus. Le second est peut-être dans un autre document (offre séparée) : importe-le, ou ajoute-le à la main. ':'')+notes.join(' ');
+  }catch(err){msg.textContent=err?.code==='empty'?'Aucun prêt trouvé dans ce document.':err?.code==='chunks'?'Aucune page n\'a pu être lue ('+err.detail+'). Réessaie dans un moment.':(ERR[err?.code]||'La lecture a échoué ('+String(err?.code||err?.message||err||'erreur inconnue').slice(0,80)+'). Réessaie, ou envoie-moi ce message.')}
   btn.disabled=false;
 });
 $('#prets').addEventListener('click',e=>{const b=e.target.closest('[data-delpret]');if(!b||!S.setReady||READONLY)return;
@@ -813,21 +822,19 @@ function loadPdf(){
   return pdfReady;
 }
 const toBlob=(c,q=.85)=>new Promise(ok=>c.toBlob(ok,'image/jpeg',q));
+let CV=null;
+async function pdfOpen(file){await loadPdf();return pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise}
+async function pdfText(pdf){let t='';for(let i=1;i<=Math.min(pdf.numPages,30);i++){const p=await pdf.getPage(i),tc=await p.getTextContent();t+='\n--- page '+i+' ---\n'+tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('');p.cleanup()}return t.trim()}
+async function pdfImg(pdf,i,maxW=1400){
+  const p=await pdf.getPage(i),v1=p.getViewport({scale:1}),vp=p.getViewport({scale:Math.min(2,maxW/v1.width)});
+  const c=CV||(CV=document.createElement('canvas'));c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+  await p.render({canvasContext:ctx,viewport:vp}).promise;const blob=await toBlob(c,.8);c.width=c.height=1;p.cleanup();return blob;
+}
 async function pdfRead(file,maxImg){
-  await loadPdf();
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
-  let text='';const images=[];
-  for(let i=1;i<=Math.min(pdf.numPages,30);i++){
-    const p=await pdf.getPage(i);
-    const tc=await p.getTextContent();text+='\n--- page '+i+' ---\n'+tc.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('');
-    if(images.length<Math.max(1,maxImg)){
-      const v1=p.getViewport({scale:1}),vp=p.getViewport({scale:Math.min(2.2,1600/v1.width)});
-      const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
-      const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
-      await p.render({canvasContext:ctx,viewport:vp}).promise;images.push(await toBlob(c));
-    }
-  }
-  return {text:text.trim(),images};
+  const pdf=await pdfOpen(file),text=await pdfText(pdf),images=[];
+  for(let i=1;i<=Math.min(pdf.numPages,Math.max(1,maxImg));i++)images.push(await pdfImg(pdf,i,1600));
+  pdf.destroy?.();return {text,images};
 }
 async function shrink(file){
   try{
