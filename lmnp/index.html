@@ -499,7 +499,7 @@ function compute(Y){
   }
   return out;
 }
-const LF=['nom','montant','taux','duree','debut','assur','frais'];
+const LF=['nom','montant','taux','duree','debut','assurMode','assur','assurTaux','frais'];
 function loans(){
   const s=S.set;
   if(Array.isArray(s.prets))return s.prets;
@@ -509,13 +509,13 @@ function sched(l){
   const P=num(l.montant),n=Math.round(num(l.duree)),r=num(l.taux)/1200;
   if(!(P>0)||!(n>0)||n>600||!isDate(l.debut))return null;
   const M=r>0?P*r/(1-Math.pow(1+r,-n)):P/n,[y0,m0]=l.debut.split('-').map(Number),rows=[];let b=P;
-  for(let k=0;k<n;k++){const i=b*r,c=Math.min(b,M-i);b=Math.max(0,b-c);rows.push({y:y0+Math.floor((m0-1+k)/12),i,c,b})}
+  for(let k=0;k<n;k++){const b0=b,i=b*r,c=Math.min(b,M-i);b=Math.max(0,b-c);rows.push({y:y0+Math.floor((m0-1+k)/12),i,c,b,b0})}
   return {M,rows,y0};
 }
 const validLoans=()=>loans().map((l,i)=>({l,i,sc:sched(l)})).filter(x=>x.sc);
 function loanYear(x,y){
   const R=x.sc.rows.filter(r=>r.y===y),last=x.sc.rows.filter(r=>r.y<=y).pop();
-  return {nom:x.l.nom||'Prêt '+(x.i+1),i:x.i,int:R.reduce((t,r)=>t+r.i,0),cap:R.reduce((t,r)=>t+r.c,0),ass:num(x.l.assur)*R.length,nb:R.length,crd:last?last.b:0,M:x.sc.M,y0:x.sc.y0,frais:num(x.l.frais),assur:num(x.l.assur)};
+  return {nom:x.l.nom||'Prêt '+(x.i+1),i:x.i,int:R.reduce((t,r)=>t+r.i,0),cap:R.reduce((t,r)=>t+r.c,0),ass:x.l.assurMode==='manuel'?0:x.l.assurMode==='taux'?R.reduce((t,r)=>t+r.b0*num(x.l.assurTaux)/1200,0):num(x.l.assur)*R.length,manuel:x.l.assurMode==='manuel',nb:R.length,crd:last?last.b:0,M:x.sc.M,y0:x.sc.y0,frais:num(x.l.frais),assur:num(x.l.assur)};
 }
 function pretYear(y){
   const V=validLoans();if(!V.length)return null;
@@ -536,7 +536,9 @@ function annual(Y){
   if(py&&py.nb){
     const act=py.per.filter(p=>p.nb),det=a=>act.length>1?' ('+act.map(p=>p.nom+' : '+E(a(p))).join(' ; ')+')':'';
     it('int','Intérêts d\'emprunt',ops.filter(o=>o.cat==='interets'),'Déductibles. Calculés d\'après '+(act.length>1?'tes '+act.length+' prêts':'ton prêt')+' : '+E(py.int)+det(p=>p.int)+'. Capital remboursé, non déductible : '+E(py.cap)+'.',{cat:'interets',label:'Intérêts d\'emprunt '+Y},py.int);
-    if(py.ass>0)it('ass','Assurance emprunteur',ops.filter(o=>o.cat==='assur_pret'&&!/dossier|garantie|caution|hypoth/i.test(txt(o))),'Déductible. Calculée : '+E(py.ass)+det(p=>p.ass)+'.',{cat:'assur_pret',label:'Assurance emprunteur '+Y},py.ass);
+    const man=act.filter(p=>p.manuel),insF=ops.filter(o=>o.cat==='assur_pret'&&!/dossier|garantie|caution|hypoth/i.test(txt(o)));
+    if(man.length)it('ass','Assurance emprunteur',insF,'Déductible. Montant variable'+(act.length>1?' pour '+man.map(p=>p.nom).join(', '):'')+' : recopie le total de '+Y+' depuis ton attestation annuelle d\'assurance ou ton tableau d\'amortissement, ou envoie-en la photo.'+(py.ass>0?' Part calculée pour les autres prêts : '+E(py.ass)+'.':''),{cat:'assur_pret',label:'Assurance emprunteur '+Y});
+    else if(py.ass>0)it('ass','Assurance emprunteur',insF,'Déductible. Calculée : '+E(py.ass)+det(p=>p.ass)+'.',{cat:'assur_pret',label:'Assurance emprunteur '+Y},py.ass);
   }else if(!validLoans().length){
     it('int','Intérêts d\'emprunt',ops.filter(o=>o.cat==='interets'),'Si tu as un prêt : renseigne-le dans Mon bien pour un calcul automatique, ou envoie la photo du tableau d\'amortissement. Sans prêt, ignore cette ligne.',{cat:'interets',label:'Intérêts d\'emprunt '+Y});
   }
@@ -700,7 +702,8 @@ function fillBien(force){
   const D=off?' disabled':'',inp=(i,k,v,lbl,extra)=>'<label>'+lbl+'<input data-li="'+i+'" data-lf="'+k+'" value="'+esc(v??'')+'"'+(extra||'')+D+'></label>';
   $('#prets').innerHTML=loans().map((l,i)=>'<div class="card"><div class="hd"><b>'+esc(l.nom||'Prêt '+(i+1))+'</b><button type="button" class="ghost" data-delpret="'+i+'"'+D+'>Retirer ce prêt</button></div><div class="grid2">'+
     inp(i,'nom',l.nom,'Nom du prêt',' placeholder="Prêt principal, PTZ…"')+inp(i,'montant',l.montant,'Montant emprunté, €',' inputmode="decimal"')+inp(i,'taux',l.taux,'Taux nominal annuel (%)',' inputmode="decimal" placeholder="3,6"')+
-    inp(i,'duree',l.duree,'Durée (en mois)',' inputmode="numeric" placeholder="240"')+inp(i,'debut',l.debut,'Date de la 1re échéance',' type="date"')+inp(i,'assur',l.assur,'Assurance emprunteur, € par mois',' inputmode="decimal"')+
+    inp(i,'duree',l.duree,'Durée (en mois)',' inputmode="numeric" placeholder="240"')+inp(i,'debut',l.debut,'Date de la 1re échéance',' type="date"')+'<label>Assurance emprunteur<select data-li="'+i+'" data-lf="assurMode"'+D+'>'+[['mois','Montant fixe par mois'],['taux','Taux sur le capital restant dû'],['manuel','Variable : je saisis le montant de l\'année']].map(([k,t])=>'<option value="'+k+'"'+((l.assurMode||'mois')===k?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+    ((l.assurMode||'mois')==='mois'?inp(i,'assur',l.assur,'Assurance, € par mois',' inputmode="decimal"'):(l.assurMode==='taux'?inp(i,'assurTaux',l.assurTaux,'Taux annuel d\'assurance (%)',' inputmode="decimal" placeholder="0,30"'):''))+
     inp(i,'frais',l.frais,'Frais de dossier et de garantie, €',' inputmode="decimal"')+'</div><p class="note" id="pi'+i+'" style="margin-top:10px"></p></div>').join('');
   $('#addPret').disabled=off;
   $('#comps').innerHTML=(s.comps||[]).map((c,i)=>'<tr><td><input data-ci="'+i+'" data-cf="nom" value="'+esc(c.nom)+'" aria-label="Composant"'+(off?' disabled':'')+'></td><td class="n"><input data-ci="'+i+'" data-cf="part" inputmode="decimal" value="'+esc(c.part)+'" style="width:5.5em" aria-label="Part"'+(off?' disabled':'')+'></td><td class="n"><input data-ci="'+i+'" data-cf="duree" inputmode="decimal" value="'+esc(c.duree)+'" style="width:5em" aria-label="Durée"'+(off?' disabled':'')+'></td><td class="n" id="cv'+i+'"></td><td class="n" id="ca'+i+'"></td></tr>').join('');
@@ -711,7 +714,7 @@ function compsInfo(){
   (s.comps||[]).forEach((c,i)=>{tot+=num(c.part);const v=constr*num(c.part)/100,a=$('#cv'+i),b=$('#ca'+i);if(a)a.textContent=E0(v);if(b)b.textContent=num(c.duree)?E0(v/num(c.duree)):'—'});
   const py=pretYear(S.year),pi=$('#pretInfo');
   loans().forEach((l,i)=>{const el=$('#pi'+i);if(!el)return;const x=py?.per.find(p=>p.i===i);
-    el.textContent=x?'Mensualité hors assurance : '+E(x.M)+'. En '+S.year+' : intérêts '+E(x.int)+', assurance '+E(x.ass)+', capital remboursé '+E(x.cap)+' (non déductible). Restant dû au 31/12 : '+E(x.crd)+'.':'Complète montant, taux, durée et date de 1re échéance pour le calcul.'});
+    el.textContent=x?'Mensualité hors assurance : '+E(x.M)+'. En '+S.year+' : intérêts '+E(x.int)+', assurance '+(x.manuel?'à saisir':E(x.ass))+', capital remboursé '+E(x.cap)+' (non déductible). Restant dû au 31/12 : '+E(x.crd)+'.':'Complète montant, taux, durée et date de 1re échéance pour le calcul.'});
   if(pi){pi.hidden=!py||py.per.length<2;if(py)pi.textContent='Total '+S.year+' : intérêts '+E(py.int)+', assurance '+E(py.ass)+', capital remboursé '+E(py.cap)+'. Capital restant dû au 31/12/'+S.year+' : '+E(py.crd)+'.';
     $('#s_crd').placeholder=py?String(Math.round(py.crd)):''}
   const el=$('#compsTot');if(el)el.textContent='Total : '+tot.toLocaleString('fr-FR')+' %'+(Math.abs(tot-100)>.01?' — à ramener à 100 %.':' · bâti amortissable : '+E0(constr)+'.');
@@ -720,6 +723,7 @@ $('#fb').addEventListener('input',e=>{
   if(!S.setReady||READONLY)return;const t=e.target,s=S.set;
   if(t.dataset.ci!==undefined){s.comps=s.comps.map(c=>({...c}));s.comps[+t.dataset.ci][t.dataset.cf]=t.value}
   else if(t.dataset.li!==undefined){setLoans(loans().map(l=>({...l})));s.prets[+t.dataset.li][t.dataset.lf]=t.value;
+    if(t.dataset.lf==='assurMode'){saveSet();fillBien(true);return}
     if(t.dataset.lf==='nom'){const h=t.closest('.card')?.querySelector('.hd b');if(h)h.textContent=t.value||'Prêt '+(+t.dataset.li+1)}}
   else if(t.name==='fraisMode')s.fraisMode=t.value;
   else if(t.id==='s_crd')s.crd={...(s.crd||{}),[S.year]:t.value};
@@ -775,7 +779,7 @@ function prompt(name,text,nImg){
   '- "recette" : revenus de location. Pour un relevé, un récapitulatif de versements ou un export Airbnb / Booking / Abritel : une recette par mois (date = dernier jour du mois) pour le montant BRUT payé par les voyageurs pour les nuitées et le ménage, hors taxe de séjour collectée et reversée par la plateforme ; et une charge "plateforme" par mois pour les frais de service prélevés à l\'hôte. Si seul le montant versé net apparaît, mets-le en recette avec confiance "basse" et explique-le.\n'+
   '- "immo" : achat d\'un meuble, appareil ou équipement dont la valeur unitaire dépasse 500 € HT, ou travaux d\'amélioration, de rénovation lourde ou d\'agrandissement ; indique "duree" en années (mobilier 7, électroménager 5, informatique et TV 3, travaux 10).\n'+
   '- "charge" : toute autre dépense liée à la location. Objets de 500 € HT ou moins l\'unité : "fournitures". Entretien et réparations : "entretien".\n'+
-  '- Tableau d\'amortissement d\'emprunt : seulement les intérêts de '+S.year+' ("interets") et l\'assurance emprunteur de '+S.year+' ("assur_pret"), une écriture chacun au 31/12 ; jamais le capital remboursé.\n'+
+  '- Tableau d\'amortissement d\'emprunt : seulement les intérêts de '+S.year+' ("interets") et l\'assurance emprunteur de '+S.year+' ("assur_pret"), une écriture chacun au 31/12 ; jamais le capital remboursé. Attestation annuelle d\'assurance emprunteur : le total des cotisations de '+S.year+' en "assur_pret".\n'+
   '- NON déductibles ("deductible":"non", avec le motif) : taxe d\'habitation, amendes et pénalités (art. 39-2 CGI), impôt sur le revenu et prélèvements sociaux, capital d\'emprunt, dépôts de garantie, dépenses personnelles (courses alimentaires pour soi, vêtements, loisirs), cotisations au fonds de travaux ALUR tant que les travaux ne sont pas réalisés. Taxe de séjour collectée : ni recette ni charge.\n'+
   '- "partiel" avec "part_deductible" en % si seule une partie concerne la location (par exemple un ticket qui mélange courses perso et produits pour le logement : fais plutôt une écriture par partie).\n'+
   '- Un ticket qui mélange des catégories : une écriture par catégorie. En cas de doute sur le caractère professionnel : confiance "basse" et explication dans "remarque".\n'+
