@@ -87,6 +87,11 @@ section{margin-top:28px}
 .badge.haute,.badge.ok{background:var(--em);color:var(--dark);border-color:var(--em)}
 .badge.non{background:var(--dark);color:#fff;border-color:var(--dark)}
 .badge.dup{background:#fff;color:var(--dark);border-color:var(--dark);border-style:dashed}
+.hint{font-size:14px;background:var(--soft);padding:10px 12px;margin:14px 0 0;line-height:1.45}
+.hint .warn{margin:8px 0 0}
+.guide h3{margin-top:0}.guide p,.guide li{line-height:1.55}.guide ul{padding-left:20px}
+.guide details{border-top:2px solid var(--line);padding:12px 0}.guide summary{font-weight:700;cursor:pointer;min-height:32px}
+.guide .ex{background:var(--soft);border-left:4px solid var(--em);padding:10px 14px;margin:10px 0}
 .flags{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px;font-size:14px}
 .flags li{padding:6px 10px;border-left:5px solid var(--pk);background:var(--soft)}
 .flags li.non{border-left-color:var(--red)}
@@ -157,6 +162,7 @@ dialog form{padding:20px}
   <a href="#ajouter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ajouter</a>
   <a href="#journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Journal<span class="cnt" id="cntJ"></span></a>
   <a href="#bilan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Bilan</a>
+  <a href="#guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg>Guide</a>
   <a href="#bien"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3zM9 20v-6h6v6"/></svg>Mon bien</a>
 </div></nav>
 
@@ -164,6 +170,7 @@ dialog form{padding:20px}
   <p class="status" id="status">Connexion à ton espace…</p>
 
   <div id="v-ajouter" data-view>
+    <p class="note" style="margin:4px 0 12px">Tu débutes ? Le <a href="#guide">Guide</a> explique simplement ce qu'on peut déduire et comment marchent les amortissements.</p>
     <div class="install" id="install" hidden>
       <div><b>Mets l'appli sur ton écran d'accueil</b>
         <p>iPhone (Safari) : bouton Partager, puis « Sur l'écran d'accueil ». Android (Chrome) : menu ⋮, puis « Ajouter à l'écran d'accueil ». Tu l'ouvres ensuite d'un geste, connectée à ton compte Claude.</p></div>
@@ -212,6 +219,71 @@ dialog form{padding:20px}
     </div>
   </div>
 
+  <div id="v-guide" data-view hidden class="guide">
+    <section>
+      <h3>Le LMNP au réel, en clair</h3>
+      <p>Tu loues un logement meublé. Chaque année, tu déclares ce que la location t'a rapporté, <b>moins</b> ce qu'elle t'a coûté. Seul ce qui reste (le bénéfice) peut être imposé.</p>
+      <p>Au « réel », tu peux enlever toutes les vraies dépenses de la location, <b>et en plus</b> une part du prix du logement et des meubles chaque année : c'est l'<b>amortissement</b>. Résultat fréquent : peu ou pas d'impôt pendant de longues années.</p>
+      <div class="ex"><b>Ton travail :</b> photographier tes tickets et factures dans « Ajouter », remplir « Mon bien » une fois, et regarder les points « À vérifier ».<br><b>Le travail de l'appli :</b> classer, calculer les amortissements, repérer les doublons et ce qui n'est pas déductible, préparer les chiffres du bilan.</div>
+    </section>
+    <section>
+      <h3>Charge ou amortissement : la règle simple</h3>
+      <p>Pose-toi une question : <b>est-ce que ça dure plusieurs années et est-ce que ça coûte plus de 500 € pour un seul objet ?</b></p>
+      <ul>
+        <li><b>Non → c'est une charge.</b> Elle est déduite en entier l'année où tu la paies. Exemples : ménage, linge, commission Airbnb, électricité, internet, assurance, produits d'accueil, une bouilloire, des draps, une petite réparation.</li>
+        <li><b>Oui → c'est une immobilisation, on l'amortit.</b> Son prix est étalé sur plusieurs années : chaque année, l'appli en déduit un morceau. Exemples : un canapé à 900 €, un lit, un frigo, une télé chère, une nouvelle cuisine.</li>
+      </ul>
+      <div class="ex"><b>Exemple :</b> un canapé à 910 €, amorti sur 7 ans, c'est 130 € déduits chaque année pendant 7 ans (un peu moins la première année, au prorata des jours). Tu n'as rien à calculer : tu l'enregistres en « Immobilisation », l'appli fait le reste.</div>
+      <p class="note">Le seuil officiel est de 500 € hors taxes par objet. Comme tu ne récupères pas la TVA, l'appli prend la lecture prudente : 500 € prix payé. Un lot de 4 chaises à 150 € chacune reste une charge (chaque chaise est sous le seuil).</p>
+    </section>
+    <section>
+      <h3>Ce qu'on amortit, et sur combien de temps</h3>
+      <div class="scroll"><table><thead><tr><th>Quoi</th><th>Durée</th><th>Où le mettre</th></tr></thead><tbody>
+        <tr><td>Le logement (sauf le terrain)</td><td>12 à 50 ans selon les parties</td><td>Mon bien : prix d'achat. <b>Automatique.</b></td></tr>
+        <tr><td>Les meubles achetés avec l'appartement</td><td>7 ans en général</td><td>Mon bien : valeur du mobilier. <b>Automatique.</b></td></tr>
+        <tr><td>Frais de notaire et d'agence</td><td>Avec le logement, ou déduits la 1re année</td><td>Mon bien : à toi de choisir</td></tr>
+        <tr><td>Meuble acheté ensuite (canapé, lit, table…)</td><td>7 ans</td><td>Ajouter → Immobilisation → Mobilier</td></tr>
+        <tr><td>Électroménager (frigo, lave-linge…)</td><td>5 ans</td><td>Immobilisation → Électroménager</td></tr>
+        <tr><td>Télé, ordinateur</td><td>3 ans</td><td>Immobilisation → Informatique, TV</td></tr>
+        <tr><td>Travaux qui améliorent ou agrandissent (nouvelle cuisine, salle de bain refaite à neuf)</td><td>10 ans environ</td><td>Immobilisation → Travaux d'amélioration</td></tr>
+      </tbody></table></div>
+      <p><b>Ce qu'on n'amortit pas :</b></p>
+      <ul>
+        <li><b>Le terrain</b> : il ne s'use pas. L'appli met de côté 15 % du prix pour lui, sans l'amortir.</li>
+        <li><b>Les réparations et l'entretien</b> (repeindre, changer un robinet, remplacer à l'identique) : ce sont des charges, déduites tout de suite. C'est plutôt une bonne nouvelle.</li>
+        <li><b>Les petits objets</b> (moins de 500 € pièce) : charges.</li>
+      </ul>
+      <p class="note">Pourquoi le logement est découpé en morceaux (gros œuvre, toiture, installations, cuisine) : chaque partie s'use à son rythme. Les pourcentages proposés dans « Mon bien » sont ceux qu'on utilise couramment ; tu peux les laisser tels quels.</p>
+      <div class="ex"><b>Ordre de grandeur :</b> pour un logement acheté 200 000 €, l'amortissement fait environ 6 900 € par an. Si tes recettes moins tes charges font 5 000 €, tu n'as rien d'imposable cette année-là.</div>
+    </section>
+    <section>
+      <details><summary>Et si l'amortissement dépasse le bénéfice ?</summary>
+        <p>L'amortissement ne peut pas créer de perte. La partie en trop n'est <b>pas perdue</b> : elle est mise en réserve et servira les années suivantes, sans limite de durée. L'appli le fait toute seule (tableau « Amortissements en réserve » du bilan).</p></details>
+      <details><summary>Et quand je revendrai ?</summary>
+        <p>Depuis la loi de finances 2025, les amortissements déduits sont ajoutés à la plus-value au moment de la revente : ils réduisent l'impôt pendant la location, mais une partie peut être reprise à la vente. Le bilan garde le total à jour pour que tu le saches.</p></details>
+      <details><summary>Et si j'ai tout mis en charge par erreur ?</summary>
+        <p>L'appli te prévient dans « À vérifier » quand un objet dépasse le seuil. Ouvre l'écriture et appuie sur « Passer en immobilisation ».</p></details>
+      <details><summary>Ce que je dois faire chaque année</summary>
+        <ol>
+          <li>Ajouter les versements Airbnb de l'année (le relevé annuel Airbnb suffit) et tes tickets au fil de l'eau.</li>
+          <li>Dans Bilan, compléter les « Charges annuelles » : copropriété, taxe foncière, assurance, intérêts et assurance du prêt.</li>
+          <li>Régler les points « À vérifier » et les doublons.</li>
+          <li>Déclarer, en principe en mai : la liasse 2031 et 2033 (depuis ton espace professionnel sur impots.gouv.fr ou par un comptable), puis reporter le résultat sur ta déclaration de revenus (2042-C-PRO). Le bilan indique les chiffres et les cases.</li>
+        </ol></details>
+      <details><summary>Petit lexique</summary>
+        <ul>
+          <li><b>Recette</b> : l'argent encaissé.</li>
+          <li><b>Charge</b> : une dépense déduite en une fois.</li>
+          <li><b>Immobilisation</b> : un bien qui dure (logement, meuble, gros travaux).</li>
+          <li><b>Amortissement</b> : la part du prix d'une immobilisation déduite chaque année.</li>
+          <li><b>Prorata</b> : la première année, on ne compte que les jours à partir de la mise en location ou de l'achat.</li>
+          <li><b>Déficit</b> : quand les charges dépassent les recettes ; il se reporte sur les 10 années suivantes.</li>
+          <li><b>CFE</b> : impôt local des activités, pas dû la première année.</li>
+          <li><b>PNO</b> : assurance propriétaire non occupant.</li>
+        </ul></details>
+      <p class="note">Ce guide simplifie. En cas de doute sur un gros montant, un expert-comptable spécialisé LMNP peut confirmer.</p>
+    </section>
+  </div>
   <div id="v-bien" data-view hidden>
     <section>
       <h2>Mon bien</h2>
@@ -277,6 +349,7 @@ dialog form{padding:20px}
     <label id="d_pctL">Part déductible (%)<input id="d_pct" inputmode="decimal"></label>
     <label>Note ou motif<input id="d_note"></label>
   </div>
+  <p class="hint" id="d_hint"></p>
   <ul class="flags" id="d_flags"></ul>
   <p class="note" id="d_just" style="margin-top:10px"></p>
   <div class="acts" style="margin-top:18px;justify-content:space-between">
@@ -305,7 +378,7 @@ const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.',
 
 const CATS={
   recette:[['loyers','Nuitées et loyers (brut)'],['autre_recette','Autre recette']],
-  charge:[['plateforme','Commissions Airbnb et plateformes'],['menage','Ménage, linge, conciergerie'],['fournitures','Petit équipement et consommables (≤ 500 € HT l\'unité)'],['entretien','Entretien et réparations'],['energie','Eau, électricité, gaz'],['internet','Internet, téléphone, abonnements'],['assurance','Assurance du logement (PNO)'],['copro','Charges de copropriété'],['taxes','Taxe foncière, CFE'],['interets','Intérêts d\'emprunt'],['assur_pret','Assurance emprunteur, frais de prêt'],['honoraires','Honoraires (comptable, conseil)'],['banque','Frais bancaires'],['deplacements','Déplacements'],['frais_acq','Frais d\'acquisition (notaire, agence)'],['autre','Autre charge']],
+  charge:[['plateforme','Commissions Airbnb et plateformes'],['menage','Ménage, linge, conciergerie'],['fournitures','Petit équipement et consommables (≤ 500 € l\'unité)'],['entretien','Entretien et réparations'],['energie','Eau, électricité, gaz'],['internet','Internet, téléphone, abonnements'],['assurance','Assurance du logement (PNO)'],['copro','Charges de copropriété'],['taxes','Taxe foncière, CFE'],['interets','Intérêts d\'emprunt'],['assur_pret','Assurance emprunteur, frais de prêt'],['honoraires','Honoraires (comptable, conseil)'],['banque','Frais bancaires'],['deplacements','Déplacements'],['frais_acq','Frais d\'acquisition (notaire, agence)'],['autre','Autre charge']],
   immo:[['mobilier','Mobilier',7],['electro','Électroménager',5],['informatique','Informatique, TV',3],['travaux','Travaux d\'amélioration',10],['autre_immo','Autre immobilisation',5]]
 };
 const KIND={recette:'Recette',charge:'Charge',immo:'Immobilisation'};
@@ -349,13 +422,13 @@ function checks(o){
     if(RX.perso.test(t))add('warn','Semble personnel : non déductible si ça ne sert pas la location.');
     if(RX.fonds.test(t))add('warn','Fonds de travaux (loi ALUR) : déductible seulement quand les travaux sont faits, pas au versement.');
     if(RX.amelio.test(t))add('warn','Travaux d\'amélioration ou de rénovation : à immobiliser et amortir (10 à 15 ans). Seuls l\'entretien et les réparations se déduisent d\'un coup.');
-    if(['fournitures','entretien','autre'].includes(o.cat)&&m>600)add('warn','Plus de 500 € HT pour un seul objet : à immobiliser et amortir, pas à déduire en une fois.');
+    if(['fournitures','entretien','autre'].includes(o.cat)&&m>500)add('warn','Plus de 500 € pour un seul objet : à immobiliser et amortir, pas à déduire en une fois.');
     if(o.cat==='deplacements')add('warn','Déplacements : déductibles seulement s\'ils sont liés à la location et justifiés (date, trajet, motif).');
     if(o.cat==='frais_acq'&&s.fraisMode==='immo'&&num(s.frais)>0)add('warn','Tu as choisi d\'amortir les frais d\'acquisition dans Mon bien : les déduire aussi ici les compterait deux fois.');
   }
   if(o.kind==='recette'&&RX.sejour.test(t))add('non','Taxe de séjour collectée pour la commune : ce n\'est pas une recette.');
   if(o.kind==='recette'&&RX.caution.test(t))add('non','Dépôt de garantie : ce n\'est pas une recette.');
-  if(o.kind==='immo'&&m>0&&m<=600&&o.cat!=='travaux')add('info','Moins de 500 € HT : tu peux aussi le déduire directement en charge.');
+  if(o.kind==='immo'&&m>0&&m<=500&&o.cat!=='travaux')add('info','Moins de 500 € : tu peux aussi le déduire directement en charge.');
   if(o.kind!=='recette'&&isDate(s.dateDebut)&&isDate(o.date)&&o.date<s.dateDebut)add('warn','Dépense antérieure au début de la location : déductible seulement si elle a servi à la préparer.');
   if(o.ded==='non'&&o.note&&!L.some(x=>x.lvl==='non'))add('non',o.note);
   return L;
@@ -393,11 +466,15 @@ function writeErr(e){
   else toast(e?.code==='quota_exceeded'?'Espace plein : supprime des écritures inutiles.':'Enregistrement impossible, réessaie.');
 }
 async function putOp(op){
-  if(DB){try{await opsRef().doc(op.id).set(op)}catch(e){writeErr(e);throw e}}
+  if(DB){
+    const prev=S.ops.slice(),i=S.ops.findIndex(o=>o.id===op.id);
+    if(i<0)S.ops.push(op);else S.ops[i]=op;render();
+    try{await opsRef().doc(op.id).set(op)}catch(e){S.ops=prev;render();writeErr(e);throw e}
+  }
   else{const i=S.ops.findIndex(o=>o.id===op.id);if(i<0)S.ops.push(op);else S.ops[i]=op;localSave();render()}
 }
 async function delOp(id){
-  if(DB){await opsRef().doc(id).delete()}
+  if(DB){const prev=S.ops.slice();S.ops=S.ops.filter(o=>o.id!==id);render();try{await opsRef().doc(id).delete()}catch(e){S.ops=prev;render();throw e}}
   else{S.ops=S.ops.filter(o=>o.id!==id);localSave();render()}
 }
 let setTimer=null,setChain=Promise.resolve();
@@ -852,8 +929,8 @@ function prompt(name,text,nImg){
   'Prépare les écritures comptables et dis, selon le droit fiscal français (BIC, CGI), si chacune est déductible.\n\nRègles :\n'+
   '- Montants en euros TTC (le loueur n\'est pas assujetti à la TVA), toujours positifs.\n'+
   '- "recette" : revenus de location. Pour un relevé, un récapitulatif de versements ou un export Airbnb / Booking / Abritel : une recette par mois (date = dernier jour du mois) pour le montant BRUT payé par les voyageurs pour les nuitées et le ménage, hors taxe de séjour collectée et reversée par la plateforme ; et une charge "plateforme" par mois pour les frais de service prélevés à l\'hôte. Si seul le montant versé net apparaît, mets-le en recette avec confiance "basse" et explique-le.\n'+
-  '- "immo" : achat d\'un meuble, appareil ou équipement dont la valeur unitaire dépasse 500 € HT, ou travaux d\'amélioration, de rénovation lourde ou d\'agrandissement ; indique "duree" en années (mobilier 7, électroménager 5, informatique et TV 3, travaux 10).\n'+
-  '- "charge" : toute autre dépense liée à la location. Objets de 500 € HT ou moins l\'unité : "fournitures". Entretien et réparations : "entretien".\n'+
+  '- "immo" : achat d\'un meuble, appareil ou équipement dont la valeur unitaire dépasse 500 € (prix payé, la TVA n\'étant pas récupérée), ou travaux d\'amélioration, de rénovation lourde ou d\'agrandissement ; indique "duree" en années (mobilier 7, électroménager 5, informatique et TV 3, travaux 10).\n'+
+  '- "charge" : toute autre dépense liée à la location. Objets de 500 € ou moins l\'unité : "fournitures". Entretien et réparations : "entretien".\n'+
   '- Tableau d\'amortissement d\'emprunt : seulement les intérêts de '+S.year+' ("interets") et l\'assurance emprunteur de '+S.year+' ("assur_pret"), une écriture chacun au 31/12 ; jamais le capital remboursé. Attestation annuelle d\'assurance emprunteur : le total des cotisations de '+S.year+' en "assur_pret".\n'+
   '- NON déductibles ("deductible":"non", avec le motif) : taxe d\'habitation, amendes et pénalités (art. 39-2 CGI), impôt sur le revenu et prélèvements sociaux, capital d\'emprunt, dépôts de garantie, dépenses personnelles (courses alimentaires pour soi, vêtements, loisirs), cotisations au fonds de travaux ALUR tant que les travaux ne sont pas réalisés. Taxe de séjour collectée : ni recette ni charge.\n'+
   '- "partiel" avec "part_deductible" en % si seule une partie concerne la location (par exemple un ticket qui mélange courses perso et produits pour le logement : fais plutôt une écriture par partie).\n'+
@@ -955,7 +1032,7 @@ async function saveEntry(p,i){
   const e=p.entries[i];
   if(!isDate(e.date)||!(num(e.montant)>0)){toast('Indique une date et un montant.');return false}
   const o0=entOp(p,e),ded=e.ded||(checks(o0).some(x=>x.lvl==='non')?'non':'oui');
-  const op={id:newId(),kind:e.kind,date:e.date,label:e.label||catLabel(e.kind,e.cat),fournisseur:e.fournisseur||'',montant:Math.round(num(e.montant)*100)/100,cat:e.cat,
+  const op={id:e._id||(e._id=newId()),kind:e.kind,date:e.date,label:e.label||catLabel(e.kind,e.cat),fournisseur:e.fournisseur||'',montant:Math.round(num(e.montant)*100)/100,cat:e.cat,
     duree:e.kind==='immo'?(num(e.duree)||catDur(e.cat)):'',ded,pct:ded==='partiel'?num(e.pct):'',note:e.remarque||'',asset:p.asset||'',hash:p.hash||'',source:p.name,created:new Date().toISOString()};
   try{await putOp(op)}catch{return false}
   p.entries.splice(i,1);
@@ -988,9 +1065,13 @@ $('#jAdd').onclick=()=>openDlg(null);
 let editing=null,delArmed=false;
 function dCats(kind,cat){$('#d_cat').innerHTML=CATS[kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');$('#d_dureeL').hidden=kind!=='immo'}
 function dDraft(){return {...(editing||{}),kind:$('#d_kind').value,cat:$('#d_cat').value,date:$('#d_date').value,label:$('#d_label').value,fournisseur:$('#d_four').value,montant:num($('#d_montant').value),ded:$('#d_ded').value,pct:$('#d_pct').value,note:$('#d_note').value}}
-function dFlags(){const o=dDraft();$('#d_pctL').hidden=o.ded!=='partiel';$('#d_flags').innerHTML=flagsHtml(o)}
+const HINT={charge:'<b>Charge</b> : une dépense qui se consomme dans l\'année (ménage, électricité, commission Airbnb, petite réparation, objet à moins de 500 €). Elle est déduite en une fois.',
+  recette:'<b>Recette</b> : l\'argent que tu encaisses (versements Airbnb, autres locations).',
+  immo:'<b>Immobilisation</b> : un achat qui dure plusieurs années et coûte plus de 500 € l\'objet (canapé, lit, frigo, gros travaux d\'amélioration). On ne le déduit pas d\'un coup : l\'appli en déduit un morceau chaque année, c\'est l\'<b>amortissement</b>. <a href="#guide" data-close>En savoir plus</a>'};
+function dFlags(){const o=dDraft();{const big=o.kind==='charge'&&num($('#d_montant').value)>500;
+  $('#d_hint').innerHTML=HINT[o.kind]+(big?'<span class="warn" style="display:block;margin-top:8px">Plus de 500 € pour un seul objet ? Il faut sans doute l\'amortir. <button type="button" id="toImmo">Passer en immobilisation</button></span>':'')}$('#d_pctL').hidden=o.ded!=='partiel';$('#d_flags').innerHTML=flagsHtml(o)}
 function openDlg(op,pre){
-  editing=op;delArmed=false;const o=op||{kind:'charge',date:today(),cat:'fournitures',...(pre||{})};
+  editing=op;delArmed=false;draftId=newId();const o=op||{kind:'charge',date:today(),cat:'fournitures',...(pre||{})};
   $('#dTitle').textContent=op?'Modifier l\'écriture':'Nouvelle écriture';
   $('#d_kind').value=o.kind;dCats(o.kind,o.cat);
   $('#d_date').value=o.date||'';$('#d_label').value=o.label||'';$('#d_four').value=o.fournisseur||'';$('#d_montant').value=o.montant??'';$('#d_duree').value=o.duree||(o.kind==='immo'?catDur(o.cat):'');$('#d_note').value=o.note||'';
@@ -1003,12 +1084,19 @@ $('#df').addEventListener('input',dFlags);
 $('#d_kind').onchange=e=>{dCats(e.target.value,CATS[e.target.value][0][0]);if(e.target.value==='immo')$('#d_duree').value=catDur($('#d_cat').value);dFlags()};
 $('#d_cat').onchange=e=>{if($('#d_kind').value==='immo')$('#d_duree').value=catDur(e.target.value);dFlags()};
 $('#dCancel').onclick=()=>$('#dlg').close();
+$('#dlg').addEventListener('click',e=>{
+  if(e.target.closest('[data-close]'))$('#dlg').close();
+  if(e.target.id==='toImmo'){const t=($('#d_label').value+' '+$('#d_four').value).toLowerCase(),c=/frigo|réfrig|lave|four|micro|plaque|cong[eé]l|s[eè]che|aspirat|cafeti|clim/.test(t)?'electro':/tv|t[ée]l[ée]vis|ordi|écran|ecran/.test(t)?'informatique':/travaux|cuisine|salle de bain|parquet|carrelage/.test(t)?'travaux':'mobilier';
+    $('#d_kind').value='immo';dCats('immo',c);$('#d_duree').value=catDur(c);dFlags()}
+});
+let draftId='';
 $('#df').addEventListener('submit',async e=>{
   e.preventDefault();
   const kind=$('#d_kind').value,cat=$('#d_cat').value,m=num($('#d_montant').value),date=$('#d_date').value,ded=$('#d_ded').value;
   if(!isDate(date)||!(m>0)){toast('Indique une date et un montant.');return}
-  const op={...(editing||{id:newId(),created:new Date().toISOString(),asset:'',hash:'',source:'saisie'}),kind,cat,date,label:$('#d_label').value.trim()||catLabel(kind,cat),fournisseur:$('#d_four').value.trim(),montant:Math.round(m*100)/100,duree:kind==='immo'?(num($('#d_duree').value)||catDur(cat)):'',ded,pct:ded==='partiel'?num($('#d_pct').value):'',note:$('#d_note').value.trim()};
-  try{await putOp(op);$('#dlg').close();toast(editing?'Écriture modifiée.':'Écriture ajoutée.')}catch{}
+  const op={...(editing||{id:draftId,created:new Date().toISOString(),asset:'',hash:'',source:'saisie'}),kind,cat,date,label:$('#d_label').value.trim()||catLabel(kind,cat),fournisseur:$('#d_four').value.trim(),montant:Math.round(m*100)/100,duree:kind==='immo'?(num($('#d_duree').value)||catDur(cat)):'',ded,pct:ded==='partiel'?num($('#d_pct').value):'',note:$('#d_note').value.trim()};
+  const was=editing;$('#dlg').close();
+  try{await putOp(op);toast(was?'Écriture modifiée.':'Écriture ajoutée.')}catch{openDlg(was,was?null:op);if(!was)draftId=op.id}
 });
 $('#dDel').onclick=async()=>{
   if(!delArmed){delArmed=true;$('#dDel').textContent='Confirmer la suppression';return}
@@ -1061,7 +1149,7 @@ $('#bDl').onclick=()=>{
 };
 
 /* ---------- navigation ---------- */
-const VIEWS=['ajouter','journal','bilan','bien'];
+const VIEWS=['ajouter','journal','bilan','bien','guide'];
 function route(){
   const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'ajouter';
   for(const el of document.querySelectorAll('[data-view]'))el.hidden=el.id!=='v-'+v;
