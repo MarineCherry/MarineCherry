@@ -751,20 +751,40 @@ $('#fPret').addEventListener('change',async e=>{
   const msg=$('#pretMsg'),btn=$('#importPret');btn.disabled=true;msg.textContent='Lecture de l\'offre…';
   try{
     const maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;let text='',images=[];
-    if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){const r=await pdfRead(f,maxImg);text=r.text;images=r.text.replace(/\s|-|page \d+/g,'').length>3000?[]:r.images}
+    if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){const r=await pdfRead(f,30);const rich=r.text.replace(/\s|-|page \d+/g,'').length;text=rich>200?r.text:'';images=rich>3000?[]:r.images}
     else images=[await shrink(f)];
     if(!text.trim()&&!(IMG&&images.length))throw {code:'images_unavailable'};
-    msg.textContent='Claude lit l\'offre de prêt…';
-    const opts={modelTier:'default'};if(IMG&&images.length)opts.images=images.slice(0,maxImg);
-    const r=await SAMPLE.json('Voici une offre de prêt immobilier française'+(opts.images?' ('+opts.images.length+' page(s) en image)':'')+(text?', texte extrait plus bas':'')+'. Extrais chaque prêt décrit (il peut y en avoir plusieurs, à des taux différents).\n'+
-      'Réponds uniquement avec ce JSON :\n{"prets":[{"nom":"intitulé court du prêt","montant":83134,"taux":3.25,"duree_mois":240,"premiere_echeance":"AAAA-MM-JJ ou null si la date n\'est pas écrite","frais_dossier":474.05,"frais_garantie":792.26,"assurance":{"mode":"paliers | fixe | taux | aucune","pas_mois":12,"paliers":[1.85,1.91],"mensuel":null,"taux_annuel":null,"cout_total":382.56},"deblocage_progressif":true,"remarque":""}]}\n'+
-      'Règles : taux = taux nominal hors assurance, en %. Assurance = prime mensuelle de l\'emprunteur (garanties de base, plus les options si un montant y figure) ; s\'il y a plusieurs assurés, additionne leurs primes palier par palier. "paliers" = montant mensuel de chaque palier dans l\'ordre ; si certains paliers ne sont pas lisibles, donne ceux que tu vois et dis-le dans "remarque". "deblocage_progressif" = true si les fonds sont versés en plusieurs fois (travaux, VEFA). Frais globaux à plusieurs prêts : mets-les sur le premier. N\'invente aucune valeur absente : null.'+
-      (text?'\n\nTexte extrait :\n'+text.slice(0,80000):''),opts);
-    const P=Array.isArray(r?.prets)?r.prets:[];if(!P.length)throw {code:'empty'};
+    const ask=(imgs,from,total)=>{const opts={modelTier:'default'};if(imgs.length)opts.images=imgs;
+      return SAMPLE.json('Voici une offre de prêt immobilier française'+(imgs.length?' : pages '+from+' à '+(from+imgs.length-1)+(total?' sur '+total:'')+' en image':'')+(text?', texte extrait plus bas':'')+'.\n'+
+      'Une offre peut contenir PLUSIEURS prêts (prêt principal, prêt à taux zéro, prêt travaux, prêt relais, prêt employeur…), chacun avec sa propre rubrique « Désignation du crédit », son montant, son taux et sa durée. Liste-les TOUS, un objet par prêt, même s\'ils sont sur des pages différentes. Indique aussi combien de prêts l\'offre annonce au total (récapitulatif, plan de financement) dans "prets_annonces".\n'+
+      'Réponds uniquement avec ce JSON :\n{"prets_annonces":2,"prets":[{"nom":"intitulé court du prêt","montant":83134,"taux":3.25,"duree_mois":240,"premiere_echeance":"AAAA-MM-JJ ou null si la date n\'est pas écrite","frais_dossier":474.05,"frais_garantie":792.26,"assurance":{"mode":"paliers | fixe | taux | aucune","pas_mois":12,"paliers":[1.85,1.91],"mensuel":null,"taux_annuel":null,"cout_total":382.56},"deblocage_progressif":true,"remarque":""}]}\n'+
+      'Règles : taux = taux nominal hors assurance, en %. Assurance = prime mensuelle de l\'emprunteur pour CE prêt (garanties de base, plus les options si un montant y figure) ; s\'il y a plusieurs assurés, additionne leurs primes palier par palier. "paliers" = montant mensuel de chaque palier dans l\'ordre ; si certains paliers ne sont pas lisibles ici, donne ceux que tu vois et dis-le dans "remarque". "deblocage_progressif" = true si les fonds sont versés en plusieurs fois (travaux, VEFA). Frais globaux à plusieurs prêts : mets-les sur le premier. Si ces pages ne décrivent aucun prêt, renvoie "prets": []. N\'invente aucune valeur absente : null.'+
+      (text?'\n\nTexte extrait (toutes les pages) :\n'+text.slice(0,120000):''),opts)};
+    let found=[],annonces=0;
+    if(text||images.length<=maxImg){msg.textContent='Claude lit l\'offre de prêt…';const r=await ask(IMG&&images.length?images.slice(0,maxImg):[],1,0);found=Array.isArray(r?.prets)?r.prets:[];annonces=num(r?.prets_annonces)}
+    else{
+      const step=Math.max(1,maxImg-1);
+      for(let k=0;k<images.length;k+=step){
+        const part=images.slice(k,k+maxImg);msg.textContent='Claude lit l\'offre : pages '+(k+1)+' à '+(k+part.length)+' sur '+images.length+'…';
+        const r=await ask(part,k+1,images.length);found.push(...(Array.isArray(r?.prets)?r.prets:[]));annonces=Math.max(annonces,num(r?.prets_annonces));
+        if(k+maxImg>=images.length)break;
+      }
+    }
+    const same=(a,b)=>Math.abs(num(a.montant)-num(b.montant))<=1&&Math.abs(num(a.taux)-num(b.taux))<.0005;
+    const P=[];
+    for(const x of found){if(!(num(x?.montant)>0))continue;const y=P.find(z=>same(z,x));
+      if(!y){P.push({...x,assurance:{...(x.assurance||{})}});continue}
+      for(const k of ['nom','duree_mois','premiere_echeance','frais_dossier','frais_garantie','remarque'])if(y[k]==null||y[k]==='')y[k]=x[k];
+      y.deblocage_progressif=y.deblocage_progressif||x.deblocage_progressif;
+      const ya=y.assurance,xa=x.assurance||{};if((xa.paliers||[]).length>(ya.paliers||[]).length)y.assurance={...ya,...xa};for(const k of ['mode','cout_total','mensuel','taux_annuel','pas_mois'])if(ya[k]==null)ya[k]=xa[k];
+    }
+    if(!P.length)throw {code:'empty'};
     const fr=v=>v==null||v===''?'':String(Math.round(num(v)*10000)/10000).replace('.',',');
     let L=loans().map(l=>({...l}));if(L.length&&!num(L[L.length-1].montant))L.pop();
-    const notes=[];
+    const notes=[];let added=0;
     for(const x of P){
+      if(L.some(l=>same(l,x))){notes.push((x.nom||'Prêt')+' ('+E(x.montant)+') : déjà présent, non ajouté.');continue}
+      added++;
       const a=x.assurance||{},mode=a.mode==='paliers'?'paliers':a.mode==='taux'?'taux':a.mode==='fixe'?'mois':'mois';
       const pal=Array.isArray(a.paliers)?a.paliers.map(num):[],pas=Math.round(num(a.pas_mois))||12,dur=Math.round(num(x.duree_mois));
       L.push({nom:String(x.nom||'Prêt '+(L.length+1)).slice(0,60),montant:fr(x.montant),taux:fr(x.taux),duree:dur?String(dur):'',debut:isDate(x.premiere_echeance)?x.premiere_echeance:'',
@@ -776,7 +796,7 @@ $('#fPret').addEventListener('change',async e=>{
       if(x.remarque)notes.push(nm+' : '+String(x.remarque).slice(0,300));
     }
     setLoans(L);saveSet();fillBien(true);
-    msg.textContent=P.length+' prêt'+(P.length>1?'s':'')+' ajouté'+(P.length>1?'s':'')+'. Vérifie les chiffres. '+notes.join(' ');
+    msg.textContent=(added?added+' prêt'+(added>1?'s':'')+' ajouté'+(added>1?'s':'')+'. Vérifie les chiffres. ':'Aucun nouveau prêt. ')+(annonces>P.length?'Attention : l\'offre annonce '+annonces+' prêts mais '+P.length+' seulement ont pu être lus. Le second est peut-être dans un autre document (offre séparée) : importe-le, ou ajoute-le à la main. ':'')+notes.join(' ');
   }catch(err){msg.textContent=err?.code==='empty'?'Aucun prêt trouvé dans ce document.':(ERR[err?.code]||'La lecture a échoué : réessaie ou saisis le prêt à la main.')}
   btn.disabled=false;
 });
