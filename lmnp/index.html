@@ -234,6 +234,7 @@ dialog form{padding:20px}
         <li><b>Oui → c'est une immobilisation, on l'amortit.</b> Son prix est étalé sur plusieurs années : chaque année, l'appli en déduit un morceau. Exemples : un canapé à 900 €, un lit, un frigo, une télé chère, une nouvelle cuisine.</li>
       </ul>
       <div class="ex"><b>Exemple :</b> un canapé à 910 €, amorti sur 7 ans, c'est 130 € déduits chaque année pendant 7 ans (un peu moins la première année, au prorata des jours). Tu n'as rien à calculer : tu l'enregistres en « Immobilisation », l'appli fait le reste.</div>
+      <p><b>Attention :</b> la règle des 500 € ne concerne que l'<b>achat d'un objet</b>. Les charges de copropriété, la taxe foncière, l'assurance, les intérêts d'emprunt, le ménage ou une réparation se déduisent toujours en entier, même à 2 000 €.</p>
       <p class="note">Le seuil officiel est de 500 € hors taxes par objet. Comme tu ne récupères pas la TVA, l'appli prend la lecture prudente : 500 € prix payé. Un lot de 4 chaises à 150 € chacune reste une charge (chaque chaise est sous le seuil).</p>
     </section>
     <section>
@@ -422,7 +423,7 @@ function checks(o){
     if(RX.perso.test(t))add('warn','Semble personnel : non déductible si ça ne sert pas la location.');
     if(RX.fonds.test(t))add('warn','Fonds de travaux (loi ALUR) : déductible seulement quand les travaux sont faits, pas au versement.');
     if(RX.amelio.test(t))add('warn','Travaux d\'amélioration ou de rénovation : à immobiliser et amortir (10 à 15 ans). Seuls l\'entretien et les réparations se déduisent d\'un coup.');
-    if(['fournitures','entretien','autre'].includes(o.cat)&&m>500)add('warn','Plus de 500 € pour un seul objet : à immobiliser et amortir, pas à déduire en une fois.');
+    if(['fournitures','autre'].includes(o.cat)&&m>500)add('warn','Plus de 500 € : si c\'est un seul objet qui dure (meuble, appareil), il faut l\'amortir. Si c\'est un service, des consommables ou plusieurs petits objets, ça reste une charge.');
     if(o.cat==='deplacements')add('warn','Déplacements : déductibles seulement s\'ils sont liés à la location et justifiés (date, trajet, motif).');
     if(o.cat==='frais_acq'&&s.fraisMode==='immo'&&num(s.frais)>0)add('warn','Tu as choisi d\'amortir les frais d\'acquisition dans Mon bien : les déduire aussi ici les compterait deux fois.');
   }
@@ -1065,10 +1066,10 @@ $('#jAdd').onclick=()=>openDlg(null);
 let editing=null,delArmed=false;
 function dCats(kind,cat){$('#d_cat').innerHTML=CATS[kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');$('#d_dureeL').hidden=kind!=='immo'}
 function dDraft(){return {...(editing||{}),kind:$('#d_kind').value,cat:$('#d_cat').value,date:$('#d_date').value,label:$('#d_label').value,fournisseur:$('#d_four').value,montant:num($('#d_montant').value),ded:$('#d_ded').value,pct:$('#d_pct').value,note:$('#d_note').value}}
-const HINT={charge:'<b>Charge</b> : une dépense qui se consomme dans l\'année (ménage, électricité, commission Airbnb, petite réparation, objet à moins de 500 €). Elle est déduite en une fois.',
+const HINT={charge:'<b>Charge</b> : une dépense qui se consomme dans l\'année (ménage, électricité, commission Airbnb, copro, taxe foncière, réparation, objet à moins de 500 €). Elle est déduite en une fois, <b>quel que soit son montant</b>.',
   recette:'<b>Recette</b> : l\'argent que tu encaisses (versements Airbnb, autres locations).',
   immo:'<b>Immobilisation</b> : un achat qui dure plusieurs années et coûte plus de 500 € l\'objet (canapé, lit, frigo, gros travaux d\'amélioration). On ne le déduit pas d\'un coup : l\'appli en déduit un morceau chaque année, c\'est l\'<b>amortissement</b>. <a href="#guide" data-close>En savoir plus</a>'};
-function dFlags(){const o=dDraft();{const big=o.kind==='charge'&&num($('#d_montant').value)>500;
+function dFlags(){const o=dDraft();{const big=o.kind==='charge'&&['fournitures','autre'].includes(o.cat)&&num($('#d_montant').value)>500;
   $('#d_hint').innerHTML=HINT[o.kind]+(big?'<span class="warn" style="display:block;margin-top:8px">Plus de 500 € pour un seul objet ? Il faut sans doute l\'amortir. <button type="button" id="toImmo">Passer en immobilisation</button></span>':'')}$('#d_pctL').hidden=o.ded!=='partiel';$('#d_flags').innerHTML=flagsHtml(o)}
 function openDlg(op,pre){
   editing=op;delArmed=false;draftId=newId();const o=op||{kind:'charge',date:today(),cat:'fournitures',...(pre||{})};
