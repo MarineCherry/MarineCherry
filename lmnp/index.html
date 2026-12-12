@@ -225,7 +225,7 @@ dialog form{padding:20px}
           <label>Part du terrain, non amortissable (%)<input id="s_terrain" inputmode="decimal"></label>
         </div></fieldset>
         <fieldset><legend>Frais d'acquisition</legend><div class="grid2">
-          <label>Notaire, agence, frais de dossier, €<input id="s_frais" inputmode="decimal"></label>
+          <label>Notaire, agence, €<input id="s_frais" inputmode="decimal"></label>
           <div>
             <label class="radio"><input type="radio" name="fraisMode" value="immo"> Ajoutés au prix du logement et amortis (le plus courant)</label>
             <label class="radio"><input type="radio" name="fraisMode" value="charge"> Déduits en une fois l'année de l'achat</label>
@@ -248,9 +248,20 @@ dialog form{padding:20px}
             <label>Année de ce déficit<input id="s_defAntAnnee" inputmode="numeric"></label>
           </div>
         </fieldset>
-        <fieldset><legend>Emprunt</legend><div class="grid2">
-          <label><span id="crdLbl">Capital restant dû au 31/12</span>, €<input id="s_crd" inputmode="decimal"></label>
-        </div><p class="note">Les intérêts et l'assurance de l'année s'ajoutent comme charges (photo du tableau d'amortissement).</p></fieldset>
+        <fieldset><legend>Emprunt</legend>
+          <p class="note">Renseigne ton prêt : l'appli calcule les intérêts et l'assurance de chaque année, qui sont déductibles (le capital remboursé ne l'est pas). Sans emprunt, laisse vide.</p>
+          <div class="grid2">
+            <label>Montant emprunté, €<input id="s_pMontant" inputmode="decimal"></label>
+            <label>Taux nominal annuel (%)<input id="s_pTaux" inputmode="decimal" placeholder="3,6"></label>
+            <label>Durée (en mois)<input id="s_pDuree" inputmode="numeric" placeholder="240"></label>
+            <label>Date de la 1re échéance<input id="s_pDebut" type="date"></label>
+            <label>Assurance emprunteur, € par mois<input id="s_pAssur" inputmode="decimal"></label>
+            <label>Frais de dossier et de garantie, €<input id="s_pFrais" inputmode="decimal"></label>
+            <label><span id="crdLbl">Capital restant dû au 31/12</span>, € (si différent du calcul)<input id="s_crd" inputmode="decimal"></label>
+          </div>
+          <p class="info" id="pretInfo" hidden></p>
+          <p class="note">Ton tableau d'amortissement fait foi : s'il diffère (différé, taux variable, remboursement anticipé), envoie-le en photo, ou corrige les montants dans le journal.</p>
+        </fieldset>
       </form>
     </section>
   </div>
@@ -494,6 +505,45 @@ function compute(Y){
   }
   return out;
 }
+function pretSched(){
+  const s=S.set,P=num(s.pMontant),n=Math.round(num(s.pDuree)),r=num(s.pTaux)/1200;
+  if(!(P>0)||!(n>0)||n>600||!isDate(s.pDebut))return null;
+  const M=r>0?P*r/(1-Math.pow(1+r,-n)):P/n,[y0,m0]=s.pDebut.split('-').map(Number),rows=[];let b=P;
+  for(let k=0;k<n;k++){const i=b*r,c=Math.min(b,M-i);b=Math.max(0,b-c);rows.push({y:y0+Math.floor((m0-1+k)/12),i,c,b})}
+  return {M,rows,y0};
+}
+function pretYear(y){
+  const sc=pretSched();if(!sc)return null;
+  const R=sc.rows.filter(x=>x.y===y),last=sc.rows.filter(x=>x.y<=y).pop();
+  return {int:R.reduce((t,x)=>t+x.i,0),cap:R.reduce((t,x)=>t+x.c,0),ass:num(S.set.pAssur)*R.length,nb:R.length,crd:last?last.b:0,M:sc.M,y0:sc.y0};
+}
+function crdOf(y){const v=(S.set.crd||{})[y];return v!==undefined&&String(v).trim()!==''?num(v):(pretYear(y)?.crd||0)}
+let ANN=[];
+function annual(Y){
+  const ops=opsOfYear(Y),s=S.set,py=pretYear(Y),first=firstYear(),items=[];
+  const txt=o=>[o.label,o.fournisseur,o.note].join(' ');
+  const it=(key,lbl,found,why,pre,calc,na)=>items.push({key,lbl,found,amt:found.reduce((t,o)=>t+num(o.montant),0),why,pre:{kind:'charge',...pre},calc,na});
+  const isCfe=o=>/\bcfe\b|cotisation fonci[eè]re des entreprises/i.test(txt(o));
+  it('copro','Charges de copropriété',ops.filter(o=>o.cat==='copro'),'Appels de fonds du syndic de l\'année, déductibles en entier. Exception : le fonds de travaux (loi ALUR) tant que les travaux ne sont pas faits.',{cat:'copro',label:'Charges de copropriété '+Y});
+  it('tf','Taxe foncière',ops.filter(o=>o.cat==='taxes'&&!isCfe(o)),'Déductible en entier, y compris la taxe d\'enlèvement des ordures ménagères (non refacturée aux voyageurs). Avis d\'octobre.'+(Y===first?' L\'année de l\'achat, la part remboursée au vendeur chez le notaire fait partie du prix d\'achat, pas des charges.':''),{cat:'taxes',label:'Taxe foncière '+Y});
+  it('cfe','CFE (cotisation foncière des entreprises)',ops.filter(o=>o.cat==='taxes'&&isCfe(o)),Y===first?'Pas due l\'année du début de l\'activité.':'Avis de fin d\'année dans ton espace professionnel impots.gouv.fr. Déductible.',{cat:'taxes',label:'CFE '+Y},null,Y===first);
+  it('pno','Assurance du logement (PNO)',ops.filter(o=>o.cat==='assurance'),'Assurance propriétaire non occupant ou multirisque du meublé : déductible.',{cat:'assurance',label:'Assurance du logement '+Y});
+  if(py&&py.nb){
+    it('int','Intérêts d\'emprunt',ops.filter(o=>o.cat==='interets'),'Déductibles. Calculés d\'après ton prêt : '+E(py.int)+' sur '+py.nb+' échéance'+(py.nb>1?'s':'')+' (capital remboursé, non déductible : '+E(py.cap)+').',{cat:'interets',label:'Intérêts d\'emprunt '+Y},py.int);
+    if(num(s.pAssur)>0)it('ass','Assurance emprunteur',ops.filter(o=>o.cat==='assur_pret'&&!/dossier|garantie|caution|hypoth/i.test(txt(o))),'Déductible. Calculée : '+E(num(s.pAssur))+' × '+py.nb+' mois.',{cat:'assur_pret',label:'Assurance emprunteur '+Y},py.ass);
+  }else if(!pretSched()){
+    it('int','Intérêts d\'emprunt',ops.filter(o=>o.cat==='interets'),'Si tu as un prêt : renseigne-le dans Mon bien pour un calcul automatique, ou envoie la photo du tableau d\'amortissement. Sans prêt, ignore cette ligne.',{cat:'interets',label:'Intérêts d\'emprunt '+Y});
+  }
+  if(num(s.pFrais)>0&&isDate(s.pDebut)&&+s.pDebut.slice(0,4)===Y)
+    it('fpret','Frais de dossier et de garantie du prêt',ops.filter(o=>o.cat==='assur_pret'&&/dossier|garantie|caution|hypoth/i.test(txt(o))),'Déductibles l\'année où le prêt est mis en place.',{cat:'assur_pret',label:'Frais de dossier et de garantie du prêt'},num(s.pFrais));
+  return items;
+}
+const annMissing=Y=>annual(Y).filter(x=>!x.found.length&&!x.na).length;
+function annHtml(Y){
+  ANN=annual(Y);
+  return '<div class="ctl"><ul>'+ANN.map(x=>'<li><span>'+(x.found.length?'<span class="badge ok">Saisi : '+E(x.amt)+'</span>':x.na?'<span class="badge">Non due</span>':'<span class="badge warn">Manquant</span>')+' <b>'+esc(x.lbl)+'</b><br><span class="note">'+esc(x.why)+'</span></span>'+
+    (x.found.length||x.na?'':x.calc>0?'<button type="button" class="pri" data-addcalc="'+x.key+'">Ajouter '+E(x.calc)+'</button>':'<button type="button" data-prefill="'+x.key+'">Ajouter</button>')+'</li>').join('')+'</ul></div>';
+}
 function yearIssues(y){
   const L=opsOfYear(y).map(o=>({o,...issues(o)}));
   const seen=new Set(),dups=[];
@@ -526,6 +576,7 @@ function renderFig(r,yi){
     '<div><div class="k">Amortissements déduits</div><div class="v">'+E0(r.ded)+'</div></div></div>'+
     '<div class="res"><div class="k">'+(r.res<0?'Déficit':'Résultat fiscal')+' '+S.year+'</div><div class="v">'+E0(r.res)+'</div>'+
     '<small>'+(r.res<=0&&r.ardEnd>0?E0(r.ardEnd)+' d\'amortissements gardés en réserve pour les années suivantes.':r.imput>0?'Après déficits antérieurs : '+E0(r.imposable)+' imposables.':'Montant estimé à déclarer, à affiner au fil de l\'année.')+'</small></div>'+
+    (annMissing(S.year)?'<a class="alert" href="#bilan">'+annMissing(S.year)+' charge'+(annMissing(S.year)>1?'s':'')+' annuelle'+(annMissing(S.year)>1?'s':'')+' à saisir (copro, taxe foncière, emprunt…)</a>':'')+
     (n?'<a class="alert" href="#bilan">'+n+' point'+(n>1?'s':'')+' à vérifier'+(yi.dups.length?' dont '+yi.dups.length+' doublon'+(yi.dups.length>1?'s':'')+' possible'+(yi.dups.length>1?'s':''):'')+'</a>':'')+
     '<a href="#bilan" style="font-weight:700">Voir le bilan détaillé</a>';
 }
@@ -577,14 +628,12 @@ function renderBilan(r,yi){
   const ext=charges.filter(([c])=>LINE(c)==='242'),tax=charges.filter(([c])=>c==='taxes'),fin=charges.filter(([c])=>c==='interets');
   const sum=a=>a.reduce((t,x)=>t+x[1],0);
   const resCpt=r.rec-r.chg-r.dot,reint=Math.max(0,r.dot-r.ded),deduc=Math.max(0,r.ded-r.dot);
-  const A=r.A,brut=A.reduce((t,a)=>t+a.base,0),amCum=A.reduce((t,a)=>t+amortAt(a,(Y+1)+'-01-01'),0),net=brut-amCum,crd=num((s.crd||{})[Y]);
+  const A=r.A,brut=A.reduce((t,a)=>t+a.base,0),amCum=A.reduce((t,a)=>t+amortAt(a,(Y+1)+'-01-01'),0),net=brut-amCum,crd=crdOf(Y);
   const mMax=Math.max(1,...r.months.map(m=>Math.max(m.r,m.c)));
   const rows=a=>a.map(([c,v])=>'<tr class="sub"><td>'+esc(catLabel('charge',c))+'</td><td class="n">'+E(v)+'</td></tr>').join('');
   const missing=[];
   if(!isDate(s.dateDebut)||!num(s.prix))missing.push('la date de début et le prix du logement (<a href="#bien">Mon bien</a>), sans quoi le logement n\'est pas amorti');
   if(!r.ops.some(o=>o.kind==='recette'))missing.push('les recettes de l\'année (relevé annuel Airbnb)');
-  if(!r.ops.some(o=>o.cat==='taxes'))missing.push('la taxe foncière et la CFE');
-  if(!r.ops.some(o=>o.cat==='assurance'))missing.push('l\'assurance du logement');
   $('#bilan').innerHTML=
   '<div class="hero"><div class="a"><div class="k" style="font-weight:700">'+(r.res<0?'Déficit':'Résultat fiscal')+' '+Y+'</div><div class="v">'+E0(r.res)+'</div>'+
     '<p style="margin:12px 0 0;font-weight:500">'+(r.res>0?(r.imput>0?E0(r.imput)+' de déficits antérieurs viennent en déduction : '+E0(r.imposable)+' imposables.':'À déclarer comme bénéfice de location meublée non professionnelle.'):r.res<0?'Déficit reportable sur tes revenus de location meublée jusqu\'en '+(Y+10)+'.':'Grâce aux amortissements, rien d\'imposable cette année.')+'</p>'+
@@ -592,6 +641,7 @@ function renderBilan(r,yi){
   '<div class="b"><h3>Du chiffre d\'affaires au résultat</h3>'+step('Recettes',r.rec,max,'')+step('Charges',-r.chg,max,'c')+step('Amortissements déduits',-r.ded,max,'d')+step(r.res<0?'Déficit':'Résultat fiscal',r.res,max,'')+
     '<p class="note">Les amortissements ne peuvent pas créer de déficit (art. 39 C du CGI) : seule la part utile est déduite, le reste est mis en réserve.</p></div></div>'+
   '<section><h3>Contrôles</h3>'+ctlHtml(r,yi)+'</section>'+
+  '<section><h3>Charges annuelles '+Y+'</h3><p class="note">Les dépenses qui reviennent chaque année et qu\'on oublie souvent.</p>'+annHtml(Y)+'</section>'+
   (missing.length?'<div class="warn"><b>À compléter pour un bilan juste :</b> '+missing.join(' ; ')+'.</div>':'')+
   '<section class="split"><div><h3>Compte de résultat (2033-B)</h3><div class="scroll"><table><tbody>'+
     '<tr class="tot"><td>Recettes de location (ligne 218)</td><td class="n">'+E(r.rec)+'</td></tr>'+
@@ -632,7 +682,7 @@ function renderBilan(r,yi){
 }
 
 /* ---------- Mon bien ---------- */
-const SF=['nom','adresse','dateDebut','prix','terrain','frais','mobilier','mobDuree','ardAnt','defAnt','defAntAnnee'];
+const SF=['nom','adresse','dateDebut','prix','terrain','frais','mobilier','mobDuree','ardAnt','defAnt','defAntAnnee','pMontant','pTaux','pDuree','pDebut','pAssur','pFrais'];
 function fillBien(){
   const f=$('#fb');if(f.contains(document.activeElement))return;
   const s=S.set,off=!S.setReady||READONLY;
@@ -646,6 +696,9 @@ function fillBien(){
 function compsInfo(){
   const s=S.set,base=num(s.prix)+(s.fraisMode==='immo'?num(s.frais):0),constr=base*(1-num(s.terrain)/100);let tot=0;
   (s.comps||[]).forEach((c,i)=>{tot+=num(c.part);const v=constr*num(c.part)/100,a=$('#cv'+i),b=$('#ca'+i);if(a)a.textContent=E0(v);if(b)b.textContent=num(c.duree)?E0(v/num(c.duree)):'—'});
+  const py=pretYear(S.year),pi=$('#pretInfo');
+  if(pi){pi.hidden=!py;if(py)pi.textContent='Mensualité hors assurance : '+E(py.M)+'. En '+S.year+' : intérêts '+E(py.int)+', assurance '+E(py.ass)+', capital remboursé '+E(py.cap)+' (non déductible). Capital restant dû au 31/12/'+S.year+' : '+E(py.crd)+'.';
+    $('#s_crd').placeholder=py?String(Math.round(py.crd)):''}
   const el=$('#compsTot');if(el)el.textContent='Total : '+tot.toLocaleString('fr-FR')+' %'+(Math.abs(tot-100)>.01?' — à ramener à 100 %.':' · bâti amortissable : '+E0(constr)+'.');
 }
 $('#fb').addEventListener('input',e=>{
@@ -835,8 +888,8 @@ let editing=null,delArmed=false;
 function dCats(kind,cat){$('#d_cat').innerHTML=CATS[kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');$('#d_dureeL').hidden=kind!=='immo'}
 function dDraft(){return {...(editing||{}),kind:$('#d_kind').value,cat:$('#d_cat').value,date:$('#d_date').value,label:$('#d_label').value,fournisseur:$('#d_four').value,montant:num($('#d_montant').value),ded:$('#d_ded').value,pct:$('#d_pct').value,note:$('#d_note').value}}
 function dFlags(){const o=dDraft();$('#d_pctL').hidden=o.ded!=='partiel';$('#d_flags').innerHTML=flagsHtml(o)}
-function openDlg(op){
-  editing=op;delArmed=false;const o=op||{kind:'charge',date:today(),cat:'fournitures'};
+function openDlg(op,pre){
+  editing=op;delArmed=false;const o=op||{kind:'charge',date:today(),cat:'fournitures',...(pre||{})};
   $('#dTitle').textContent=op?'Modifier l\'écriture':'Nouvelle écriture';
   $('#d_kind').value=o.kind;dCats(o.kind,o.cat);
   $('#d_date').value=o.date||'';$('#d_label').value=o.label||'';$('#d_four').value=o.fournisseur||'';$('#d_montant').value=o.montant??'';$('#d_duree').value=o.duree||(o.kind==='immo'?catDur(o.cat):'');$('#d_note').value=o.note||'';
@@ -862,8 +915,16 @@ $('#dDel').onclick=async()=>{
   try{await delOp(op.id);toast('Écriture supprimée.',()=>putOp(op))}catch{toast('Suppression impossible.')}
 };
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-edit],[data-okdup],[data-okctl]');if(!b)return;
+  const b=e.target.closest('[data-edit],[data-okdup],[data-okctl],[data-prefill],[data-addcalc]');if(!b)return;
   if(b.dataset.edit){const op=S.ops.find(o=>o.id===b.dataset.edit);if(op)openDlg(op);return}
+  const yEnd=S.year<new Date().getFullYear()?S.year+'-12-31':today();
+  if(b.dataset.prefill){const x=ANN.find(a=>a.key===b.dataset.prefill);if(x)openDlg(null,{...x.pre,date:yEnd});return}
+  if(b.dataset.addcalc){
+    const x=ANN.find(a=>a.key===b.dataset.addcalc);if(!x||READONLY){if(READONLY)toast(NOACCESS);return}
+    b.disabled=true;
+    try{await putOp({id:newId(),...x.pre,date:S.year+'-12-31',montant:Math.round(x.calc*100)/100,duree:'',ded:'oui',pct:'',fournisseur:'',note:'Calculé d\'après le prêt saisi dans Mon bien',asset:'',hash:'',source:'calcul',created:new Date().toISOString()});toast(x.lbl+' ajouté.')}catch{b.disabled=false}
+    return;
+  }
   b.disabled=true;
   try{
     if(b.dataset.okdup){for(const id of b.dataset.okdup.split('|')){const op=S.ops.find(o=>o.id===id);if(op)await putOp({...op,okDup:true})}toast('Noté : pas un doublon.')}
