@@ -433,7 +433,7 @@ function checks(o){
     if(RX.perso.test(t))add('warn','Semble personnel : non déductible si ça ne sert pas la location.');
     if(RX.fonds.test(t))add('warn','Fonds de travaux (loi ALUR) : déductible seulement quand les travaux sont faits, pas au versement.');
     if(RX.amelio.test(t))add('warn','Travaux d\'amélioration ou de rénovation : à immobiliser et amortir (10 à 15 ans). Seuls l\'entretien et les réparations se déduisent d\'un coup.');
-    if(['fournitures','autre'].includes(o.cat)&&m>500)add('warn','Plus de 500 € : si c\'est un seul objet qui dure (meuble, appareil), il faut l\'amortir. Si c\'est un service, des consommables ou plusieurs petits objets, ça reste une charge.');
+    if(['fournitures','autre'].includes(o.cat)&&m>500&&!o.multi)add('warn','Plus de 500 € : si c\'est un seul objet qui dure (meuble, appareil), il faut l\'amortir. Si c\'est un service, des consommables ou plusieurs petits objets, ça reste une charge.');
     if(o.cat==='deplacements')add('warn','Déplacements : déductibles seulement s\'ils sont liés à la location et justifiés (date, trajet, motif).');
     if(o.cat==='frais_acq'&&s.fraisMode==='immo'&&num(s.frais)>0)add('warn','Tu as choisi d\'amortir les frais d\'acquisition dans Mon bien : les déduire aussi ici les compterait deux fois.');
   }
@@ -945,11 +945,12 @@ function prompt(name,text,nImg){
   '- Tableau d\'amortissement d\'emprunt : seulement les intérêts de '+S.year+' ("interets") et l\'assurance emprunteur de '+S.year+' ("assur_pret"), une écriture chacun au 31/12 ; jamais le capital remboursé. Attestation annuelle d\'assurance emprunteur : le total des cotisations de '+S.year+' en "assur_pret".\n'+
   '- NON déductibles ("deductible":"non", avec le motif) : taxe d\'habitation, amendes et pénalités (art. 39-2 CGI), impôt sur le revenu et prélèvements sociaux, capital d\'emprunt, dépôts de garantie, dépenses personnelles (courses alimentaires pour soi, vêtements, loisirs), cotisations au fonds de travaux ALUR tant que les travaux ne sont pas réalisés. Taxe de séjour collectée : ni recette ni charge.\n'+
   '- "partiel" avec "part_deductible" en % si seule une partie concerne la location (par exemple un ticket qui mélange courses perso et produits pour le logement : fais plutôt une écriture par partie).\n'+
+  '- Une facture ou un ticket = UNE seule écriture par catégorie (et par statut déductible / non déductible), au total de ces lignes. Ne découpe jamais en plusieurs écritures de même catégorie (pas de sous-groupes linge, vaisselle, déco…). Si tout le document relève d\'une seule catégorie, reprends exactement le montant total payé du document. Si une écriture regroupe plusieurs objets, mets "plusieurs_objets": true (le seuil de 500 € s\'apprécie par objet, pas par facture).\n'+
   '- Un ticket qui mélange des catégories : une écriture par catégorie. En cas de doute sur le caractère professionnel : confiance "basse" et explication dans "remarque".\n'+
   '- Date au format AAAA-MM-JJ : celle de la facture ou du paiement.\n'+
   '- Si une valeur est illisible, donne ta meilleure estimation avec confiance "basse".\n\n'+
   'Catégories (champ "categorie") :\n'+cats+'\n\n'+
-  'Réponds uniquement avec ce JSON :\n{"document":"nature du document en quelques mots","ecritures":[{"type":"charge","date":"'+S.year+'-03-14","fournisseur":"IKEA","libelle":"Draps et serviettes","montant":89.9,"categorie":"fournitures","duree":null,"deductible":"oui","part_deductible":100,"motif":"","confiance":"haute","remarque":""}]}\n'+
+  'Réponds uniquement avec ce JSON :\n{"document":"nature du document en quelques mots","ecritures":[{"type":"charge","date":"'+S.year+'-03-14","fournisseur":"IKEA","libelle":"Draps et serviettes","montant":89.9,"categorie":"fournitures","duree":null,"deductible":"oui","part_deductible":100,"motif":"","confiance":"haute","remarque":"","plusieurs_objets":true}]}\n'+
   'Si le document ne contient rien à comptabiliser, renvoie "ecritures": [] et explique-le dans "document".'+
   (text?'\n\nTexte extrait du document :\n'+text.slice(0,60000):'');
 }
@@ -960,7 +961,7 @@ function normEntry(e){
   const motif=String(e?.motif||'').slice(0,300),rem=String(e?.remarque||'').slice(0,300);
   return {kind,date:isDate(e?.date)?e.date:today(),label:String(e?.libelle||'').slice(0,140),fournisseur:String(e?.fournisseur||'').slice(0,100),
     montant:Math.abs(num(e?.montant)),cat,duree:kind==='immo'?(num(e?.duree)||catDur(cat)):'',ded,pct:ded==='partiel'?Math.max(0,Math.min(100,num(e?.part_deductible))):'',
-    conf:['haute','moyenne','basse'].includes(e?.confiance)?e.confiance:'moyenne',remarque:[motif,rem].filter(Boolean).join(' — ')};
+    multi:e?.plusieurs_objets===true,conf:['haute','moyenne','basse'].includes(e?.confiance)?e.confiance:'moyenne',remarque:[motif,rem].filter(Boolean).join(' — ')};
 }
 const blank=()=>({kind:'charge',date:today(),label:'',fournisseur:'',montant:'',cat:'fournitures',duree:'',ded:'',pct:'',conf:'',remarque:''});
 const ERR={not_granted:'Lecture par Claude non autorisée : complète l\'écriture à la main.',sampling_disabled:'Lecture par Claude indisponible sur ce compte : complète à la main.',rate_limited:'Trop de lectures d\'un coup : réessaie dans un moment.',image_rejected:'Image illisible : reprends la photo, bien à plat et éclairée.',invalid_json:'Réponse illisible : réessaie.',refused:'Claude n\'a pas pu traiter ce document : complète à la main.',prompt_too_large:'Document trop long : envoie seulement les pages utiles.',images_unavailable:'Lecture des photos indisponible ici : complète à la main.',session_expired:'Reconnecte-toi à Claude puis réessaie.'};
@@ -1001,7 +1002,7 @@ async function readFile(p){
   }
   renderPend();
 }
-const entOp=(p,e)=>({id:'',kind:e.kind,date:e.date,label:e.label,fournisseur:e.fournisseur,montant:num(e.montant),cat:e.cat,ded:e.ded,pct:e.pct,note:e.remarque,hash:p.hash});
+const entOp=(p,e)=>({id:'',multi:!!e.multi,kind:e.kind,date:e.date,label:e.label,fournisseur:e.fournisseur,montant:num(e.montant),cat:e.cat,ded:e.ded,pct:e.pct,note:e.remarque,hash:p.hash});
 function entForm(p,e,i){
   const opts=CATS[e.kind].map(c=>'<option value="'+c[0]+'"'+(c[0]===e.cat?' selected':'')+'>'+esc(c[1])+'</option>').join('');
   const o=entOp(p,e),others=S.pending.flatMap(x=>x.entries.filter(y=>y!==e).map(y=>({...entOp(x,y),hash:x===p?'':x.hash,label:y.label+' (à enregistrer)'})));
@@ -1025,7 +1026,7 @@ function renderPend(){
   $('#pend').innerHTML=S.pending.map(p=>'<div class="card'+(p.status==='wait'?' wait':'')+'"><div class="hd"><b>'+esc(p.name)+(p.doc?' · '+esc(p.doc):'')+'</b>'+
     '<span class="acts">'+(p.status==='error'?'<button type="button" data-act="retry" data-pid="'+p.pid+'">Réessayer</button>':'')+
     (p.status==='dupfile'?'<button type="button" data-act="force" data-pid="'+p.pid+'">Lire quand même</button>':'')+
-    (p.status==='ready'||p.status==='error'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
+    (p.status==='ready'||p.status==='error'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" data-act="merge" data-pid="'+p.pid+'">Regrouper en une écriture</button><button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
     '<button type="button" class="ghost" data-act="close" data-pid="'+p.pid+'">'+(p.status==='wait'?'Masquer':'Ignorer')+'</button></span></div>'+
     '<p class="note" role="status">'+(p.status==='dupfile'?'<span class="badge dup">Doublon</span> ':'')+esc(p.msg)+'</p>'+(p.status==='wait'||p.status==='dupfile'?'':p.entries.map((e,i)=>entForm(p,e,i)).join(''))+'</div>').join('');
 }
@@ -1044,7 +1045,7 @@ async function saveEntry(p,i){
   if(!isDate(e.date)||!(num(e.montant)>0)){toast('Indique une date et un montant.');return false}
   const o0=entOp(p,e),ded=e.ded||(checks(o0).some(x=>x.lvl==='non')?'non':'oui');
   const op={id:e._id||(e._id=newId()),kind:e.kind,date:e.date,label:e.label||catLabel(e.kind,e.cat),fournisseur:e.fournisseur||'',montant:Math.round(num(e.montant)*100)/100,cat:e.cat,
-    duree:e.kind==='immo'?(num(e.duree)||catDur(e.cat)):'',ded,pct:ded==='partiel'?num(e.pct):'',note:e.remarque||'',asset:p.asset||'',hash:p.hash||'',source:p.name,created:new Date().toISOString()};
+    duree:e.kind==='immo'?(num(e.duree)||catDur(e.cat)):'',ded,pct:ded==='partiel'?num(e.pct):'',note:e.remarque||'',multi:!!e.multi,asset:p.asset||'',hash:p.hash||'',source:p.name,created:new Date().toISOString()};
   try{await putOp(op)}catch{return false}
   p.entries.splice(i,1);
   if(!p.entries.length)S.pending=S.pending.filter(x=>x!==p);
@@ -1057,6 +1058,13 @@ $('#pend').addEventListener('click',async ev=>{
   else if(act==='add')p.entries.push(blank());
   else if(act==='retry'){p.entries=[];queue=queue.then(()=>readFile(p))}
   else if(act==='force'){p.force=true;queue=queue.then(()=>readFile(p))}
+  else if(act==='merge'){
+    const L=p.entries,f=L[0],kinds=new Set(L.map(x=>x.kind)),deds=new Set(L.map(x=>x.ded||'oui'));
+    if(kinds.size>1||deds.size>1||(f.kind==='immo'&&new Set(L.map(x=>x.cat)).size>1)){toast('Ces lignes n\'ont pas le même type ou ne sont pas toutes déductibles de la même façon : garde-les séparées.');return}
+    const tot=Math.round(L.reduce((a,x)=>a+num(x.montant),0)*100)/100;
+    p.entries=[{...f,label:(f.fournisseur?'Achats '+f.fournisseur:catLabel(f.kind,f.cat)),montant:tot,multi:true,conf:L.some(x=>x.conf==='basse')?'basse':f.conf,
+      remarque:'Regroupe '+L.length+' lignes : '+L.map(x=>(x.label||catLabel(x.kind,x.cat))+' '+E(num(x.montant))).join(', ')+'. Vérifie que le total correspond au montant payé.'}];
+  }
   else if(act==='drop'){p.entries.splice(+row.dataset.i,1);if(!p.entries.length)S.pending=S.pending.filter(x=>x!==p)}
   else if(act==='save'){b.disabled=true;if(await saveEntry(p,+row.dataset.i))toast('Écriture enregistrée.');else b.disabled=false}
   else if(act==='saveall'){b.disabled=true;let n=0;while(p.entries.length){if(!await saveEntry(p,0))break;n++}toast(n+' écriture'+(n>1?'s':'')+' enregistrée'+(n>1?'s':'')+'.')}
