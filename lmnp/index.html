@@ -1026,7 +1026,7 @@ function renderPend(){
   $('#pend').innerHTML=S.pending.map(p=>'<div class="card'+(p.status==='wait'?' wait':'')+'"><div class="hd"><b>'+esc(p.name)+(p.doc?' · '+esc(p.doc):'')+'</b>'+
     '<span class="acts">'+(p.status==='error'?'<button type="button" data-act="retry" data-pid="'+p.pid+'">Réessayer</button>':'')+
     (p.status==='dupfile'?'<button type="button" data-act="force" data-pid="'+p.pid+'">Lire quand même</button>':'')+
-    (p.status==='ready'||p.status==='error'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" data-act="merge" data-pid="'+p.pid+'">Regrouper en une écriture</button><button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
+    (p.status==='ready'||p.status==='error'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" data-act="merge" data-pid="'+p.pid+'">Regrouper</button><button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
     '<button type="button" class="ghost" data-act="close" data-pid="'+p.pid+'">'+(p.status==='wait'?'Masquer':'Ignorer')+'</button></span></div>'+
     '<p class="note" role="status">'+(p.status==='dupfile'?'<span class="badge dup">Doublon</span> ':'')+esc(p.msg)+'</p>'+(p.status==='wait'||p.status==='dupfile'?'':p.entries.map((e,i)=>entForm(p,e,i)).join(''))+'</div>').join('');
 }
@@ -1059,11 +1059,14 @@ $('#pend').addEventListener('click',async ev=>{
   else if(act==='retry'){p.entries=[];queue=queue.then(()=>readFile(p))}
   else if(act==='force'){p.force=true;queue=queue.then(()=>readFile(p))}
   else if(act==='merge'){
-    const L=p.entries,f=L[0],kinds=new Set(L.map(x=>x.kind)),deds=new Set(L.map(x=>x.ded||'oui'));
-    if(kinds.size>1||deds.size>1||(f.kind==='immo'&&new Set(L.map(x=>x.cat)).size>1)){toast('Ces lignes n\'ont pas le même type ou ne sont pas toutes déductibles de la même façon : garde-les séparées.');return}
-    const tot=Math.round(L.reduce((a,x)=>a+num(x.montant),0)*100)/100;
-    p.entries=[{...f,label:(f.fournisseur?'Achats '+f.fournisseur:catLabel(f.kind,f.cat)),montant:tot,multi:true,conf:L.some(x=>x.conf==='basse')?'basse':f.conf,
-      remarque:'Regroupe '+L.length+' lignes : '+L.map(x=>(x.label||catLabel(x.kind,x.cat))+' '+E(num(x.montant))).join(', ')+'. Vérifie que le total correspond au montant payé.'}];
+    const G=new Map();
+    for(const x of p.entries){const k=x.kind+'|'+x.cat+'|'+(x.ded||'oui')+'|'+(x.kind==='immo'?num(x.duree):'');if(!G.has(k))G.set(k,[]);G.get(k).push(x)}
+    const nm={loyers:'Recettes',plateforme:'Commissions'};
+    p.entries=[...G.values()].map(L=>{const f=L[0];if(L.length===1)return f;
+      const tot=Math.round(L.reduce((a,x)=>a+(x.kind===f.kind?num(x.montant):0),0)*100)/100,date=L.map(x=>x.date).sort().pop();
+      return {...f,date,label:(nm[f.cat]||catLabel(f.kind,f.cat).split(',')[0])+(f.fournisseur?' '+f.fournisseur:''),montant:tot,multi:true,conf:L.some(x=>x.conf==='basse')?'basse':f.conf,
+        remarque:'Regroupe '+L.length+' lignes : '+L.map(x=>(x.label||catLabel(x.kind,x.cat))+' '+E(num(x.montant))).join(', ')+'.'}});
+    if(p.entries.length>1)toast('Regroupé en '+p.entries.length+' lignes : les recettes, les charges et les éléments à amortir restent séparés.');
   }
   else if(act==='drop'){p.entries.splice(+row.dataset.i,1);if(!p.entries.length)S.pending=S.pending.filter(x=>x!==p)}
   else if(act==='save'){b.disabled=true;if(await saveEntry(p,+row.dataset.i))toast('Écriture enregistrée.');else b.disabled=false}
