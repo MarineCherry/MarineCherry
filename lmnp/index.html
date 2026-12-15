@@ -217,6 +217,12 @@ dialog form{padding:20px}
       <button type="button" class="pri" id="bDl">Télécharger le bilan</button>
       <button type="button" id="bCopy">Copier le résumé</button>
     </div>
+    <section style="margin-top:20px">
+      <h3>Dossier pour le comptable</h3>
+      <p class="note">Un fichier ZIP de l'année affichée, tout rangé : un mode d'emploi pour le comptable, le bilan, le journal, le plan d'amortissement, les emprunts et tes justificatifs classés par dossier.</p>
+      <div class="acts" style="margin-top:12px"><button type="button" class="pri" id="bZip">Télécharger le dossier (.zip)</button></div>
+      <p class="note" id="zipMsg" role="status" style="margin-top:8px"></p>
+    </section>
   </div>
 
   <div id="v-guide" data-view hidden class="guide">
@@ -503,7 +509,7 @@ async function boot(){
   if(!window.claude||!claude.use){localLoad();return}
   claude.use('sample').then(async s=>{SAMPLE=s;if(s){try{IMG=(await s.limits()).images||null}catch{IMG=null}}claudeNote()});
   claude.use('assets').then(a=>{ASSETS=a});
-  claude.use('downloads').then(d=>{DL=d;$('#bDl').hidden=!d});
+  claude.use('downloads').then(d=>{DL=d;$('#bDl').hidden=!d;$('#bZip').hidden=!d});
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   let id=null;try{id=user?await user.id():null}catch{}
   if(user){user.me().then(me=>{const n=(me?.name||'').trim().split(/\s+/)[0];if(n)$('#who').textContent='Espace de '+n+' · '}).catch(()=>{});
@@ -1164,10 +1170,119 @@ function summary(){
   return ['Compta LMNP — exercice '+S.year+(S.set.nom?' — '+S.set.nom:''),'Recettes : '+E(r.rec),'Charges déductibles : '+E(r.chg),'Dépenses non déductibles écartées : '+E(r.nonDed),'Dotations aux amortissements : '+E(r.dot),'Amortissements déduits : '+E(r.ded),(r.res<0?'Déficit : ':'Résultat fiscal : ')+E(r.res),r.imput>0?'Déficits antérieurs imputés : '+E(r.imput)+' — imposable : '+E(r.imposable):'','Amortissements en réserve au 31/12 : '+E(r.ardEnd)].filter(Boolean).join('\n');
 }
 $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Résumé copié.')}catch{toast('Copie impossible ici.')}};
-$('#bDl').onclick=()=>{
+function bilanDoc(){
   const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
   const html='<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bilan LMNP '+S.year+'</title><style>'+css+'</style></head><body><main class="wrap"><h1 style="margin-top:24px">Bilan LMNP '+S.year+'</h1><p>'+esc(S.set.nom||'')+(S.set.adresse?' · '+esc(S.set.adresse):'')+'</p>'+$('#bilan').innerHTML.replace(/<button[^>]*>[^<]*<\/button>/g,'')+'<section><h3>Journal '+S.year+'</h3><table class="stack"><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th class="n">Montant</th><th></th></tr></thead><tbody>'+sortOps(opsOfYear(S.year)).reverse().map(o=>opRow(o,false)).join('')+'</tbody></table></section></main></body></html>';
-  save('bilan-lmnp-'+S.year+'.html',html,summary());
+  return html;
+}
+$('#bDl').onclick=()=>save('bilan-lmnp-'+S.year+'.html',bilanDoc(),summary());
+
+/* ---------- dossier pour le comptable (zip) ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const d=new Date(),dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate()),tm=(d.getHours()<<11|d.getMinutes()<<5|(d.getSeconds()>>1));
+  for(const f of files){
+    const name=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data,crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,tm,2],[12,dt,2],[14,crc,4],[18,data.length,4],[22,data.length,4],[26,name.length,2],[28,0,2]].forEach(([o,v,n])=>n===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    parts.push(h.buffer,name,data);
+    const c=new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,tm,2],[14,dt,2],[16,crc,4],[20,data.length,4],[24,data.length,4],[28,name.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,n])=>n===4?c.setUint32(o,v,true):c.setUint16(o,v,true));
+    cen.push(c.buffer,name);off+=30+name.length+data.length;
+  }
+  const size=cen.reduce((t,x)=>t+(x.byteLength??x.length),0),e=new DataView(new ArrayBuffer(22));
+  [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,size,4],[16,off,4],[20,0,2]].forEach(([o,v,n])=>n===4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
+}
+const slug=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'sans-nom';
+const EXT={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/gif':'gif','text/csv':'csv','text/plain':'txt'};
+const nb=v=>String(Math.round(num(v)*100)/100).replace('.',',');
+const csvOf=rows=>'\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+async function comptaZip(){
+  const Y=S.year,s=S.set,r=compute(Y),yi=yearIssues(Y),ops=sortOps(opsOfYear(Y)).reverse(),files=[],pathOf={},missing=[];
+  const root='LMNP-'+Y+'-'+slug(s.nom)+'/';
+  // justificatifs
+  const folder=o=>o.kind==='recette'?'1-Recettes':o.kind==='immo'?'3-Immobilisations':'2-Charges/'+slug(catLabel(o.kind,o.cat).split(' (')[0]);
+  const pri={recette:0,immo:1,charge:2},withJ=ops.filter(o=>o.asset).sort((a,b)=>pri[a.kind]-pri[b.kind]);let k=0;
+  for(const o of withJ){
+    k++;$('#zipMsg').textContent='Récupération des justificatifs : '+k+' sur '+withJ.length+'…';
+    if(pathOf[o.asset]!==undefined)continue;
+    try{
+      const res=await fetch('/_blob/'+encodeURIComponent(o.asset));if(!res.ok)throw 0;
+      const ct=(res.headers.get('content-type')||'').split(';')[0].trim(),buf=new Uint8Array(await res.arrayBuffer());
+      let name='Justificatifs/'+folder(o)+'/'+o.date+'_'+slug(o.fournisseur||o.label)+'_'+nb(o.montant)+'.'+(EXT[ct]||'bin'),i=2;
+      while(files.some(f=>f.name===root+name))name=name.replace(/(\.[a-z]+)$/,'_'+(i++)+'$1');
+      files.push({name:root+name,data:buf});pathOf[o.asset]=name;
+    }catch{pathOf[o.asset]='';missing.push(o)}
+  }
+  const noJ=ops.filter(o=>!o.asset&&o.source!=='calcul');
+  // journal
+  files.push({name:root+'02-Journal-'+Y+'.csv',data:csvOf([['Date','Type','Catégorie','Libellé','Fournisseur','Montant TTC','Déductible','Part %','Montant retenu','Durée amort. (ans)','Ligne 2033-B','Note','Justificatif'],
+    ...ops.map(o=>[frDate(o.date),KIND[o.kind],catLabel(o.kind,o.cat),o.label,o.fournisseur,nb(o.montant),DED[dedOf(o)],dedOf(o)==='partiel'?o.pct:'',nb(num(o.montant)*factor(o)),o.kind==='immo'?(o.duree||catDur(o.cat)):'',o.kind==='charge'?LINE(o.cat):o.kind==='recette'?'218':'',o.note,o.asset?(pathOf[o.asset]||'(non récupéré)'):(o.source==='calcul'?'Calcul d\'après le prêt (04-Emprunts)':'aucun')])])});
+  // immobilisations
+  const A=assets().filter(a=>isDate(a.start)&&+a.start.slice(0,4)<=Y);
+  const ant=a=>{let t=0;for(let y=+a.start.slice(0,4);y<Y;y++)t+=dot(a,y);return t};
+  files.push({name:root+'03-Immobilisations-et-amortissements-'+Y+'.csv',data:csvOf([['Élément','Date de début','Valeur d\'origine','Durée (ans)','Amortissements antérieurs','Dotation '+Y,'Cumul fin '+Y,'Valeur nette fin '+Y],
+    ...A.map(a=>{const x=ant(a),d=dot(a,Y);return [a.nom,frDate(a.start),nb(a.base),a.duree||'non amortissable',nb(x),nb(d),nb(x+d),nb(a.base-x-d)]}),
+    [],['Mode : linéaire par composants, prorata temporis 30/360 jours à partir de la date de début.'],
+    ['Dotation totale '+Y,'','','','',nb(r.dot)],['Amortissements effectivement déduits '+Y+' (art. 39 C)','','','','',nb(r.ded)],['Amortissements en réserve (ARD) fin '+Y,'','','','',nb(r.ardEnd)]])});
+  // emprunts
+  const py=pretYear(Y);
+  if(py)files.push({name:root+'04-Emprunts-'+Y+'.csv',data:csvOf([['Prêt','Montant emprunté','Taux %','Durée (mois)','Début','Intérêts '+Y,'Assurance '+Y,'Capital remboursé '+Y,'Restant dû au 31/12/'+Y,'Frais de dossier et garantie'],
+    ...py.per.map(p=>{const l=loans()[p.i];return [p.nom,nb(l.montant),nb(l.taux),l.duree,frDate(l.debut),nb(p.int),p.manuel?'voir attestation':nb(p.ass),nb(p.cap),nb(p.crd),nb(l.frais)]}),
+    ['Total','','','','',nb(py.int),nb(py.ass),nb(py.cap),nb(crdOf(Y))],[],['Calcul d\'après les offres de prêt (échéances constantes). À rapprocher du tableau d\'amortissement de la banque.']])});
+  files.push({name:root+'01-Bilan-'+Y+'.html',data:bilanDoc()});
+  // lisez-moi
+  const ann=annual(Y).filter(x=>!x.found.length&&!x.na).map(x=>x.lbl);
+  const pts=[...yi.dups.map(([a,b])=>'Doublon possible : '+a.label+' ('+frDate(a.date)+') et '+b.label+' ('+frDate(b.date)+'), '+E(a.montant)),
+    ...yi.warn.map(x=>'À vérifier : '+x.o.label+', '+E(x.o.montant)+' — '+x.warn[0].msg),
+    ...yi.non.map(x=>(dedOf(x.o)==='partiel'?'Déductible en partie ('+x.o.pct+' %) : ':'Non déductible : ')+x.o.label+', '+E(x.o.montant)+(x.non[0]?' — '+x.non[0].msg:x.o.note?' — '+x.o.note:''))];
+  const L=[
+    'DOSSIER COMPTABLE LMNP — EXERCICE '+Y,'='.repeat(40),'',
+    'Bien : '+(s.nom||'—')+(s.adresse?', '+s.adresse:''),
+    'Régime : LMNP, réel simplifié (BIC). Location meublée de tourisme, 100 % location, loueur non assujetti à la TVA (montants TTC).',
+    'Début de location : '+(isDate(s.dateDebut)?frDate(s.dateDebut):'non renseigné'),
+    'Exercice : du '+(isDate(s.dateDebut)&&+s.dateDebut.slice(0,4)===Y?frDate(s.dateDebut):'01/01/'+Y)+' au 31/12/'+Y,'',
+    'CHIFFRES CLÉS',
+    '  Recettes (2033-B ligne 218) : '+E(r.rec),
+    '  Charges déductibles : '+E(r.chg),
+    '  Dotation aux amortissements : '+E(r.dot),
+    '  Amortissements déduits (limités par l\'art. 39 C) : '+E(r.ded),
+    '  Amortissements en réserve fin '+Y+' : '+E(r.ardEnd),
+    '  '+(r.res<0?'Déficit':'Résultat')+' : '+E(r.res),
+    '  Dépenses non déductibles écartées : '+E(r.nonDed),'',
+    'CONTENU DU DOSSIER',
+    '  01-Bilan : comptes de l\'exercice, tableaux 2033-A à D préparés, cases 2042-C-PRO (s\'ouvre dans un navigateur).',
+    '  02-Journal : toutes les écritures de l\'année, avec le chemin du justificatif de chacune.',
+    '  03-Immobilisations : plan d\'amortissement par composant et par bien.',
+    py?'  04-Emprunts : intérêts, assurance et capital restant dû par prêt.':'  (pas de prêt renseigné)',
+    '  Justificatifs : 1-Recettes, 2-Charges (un dossier par catégorie), 3-Immobilisations. Nom des fichiers : date_fournisseur_montant.','',
+    'POINTS À VÉRIFIER ('+pts.length+')',...(pts.length?pts.map(x=>'  - '+x):['  Aucun.']),'',
+    'CHARGES ANNUELLES NON SAISIES ('+ann.length+')',...(ann.length?ann.map(x=>'  - '+x):['  Aucune.']),'',
+    'ÉCRITURES SANS JUSTIFICATIF DANS CE DOSSIER ('+(noJ.length+missing.length)+')',...([...noJ,...missing].length?[...noJ,...missing].map(o=>'  - '+frDate(o.date)+' '+o.label+', '+E(o.montant)+(missing.includes(o)?' (fichier non récupéré)':'')):['  Aucune.']),'',
+    'PIÈCES À JOINDRE SI LE COMPTABLE NE LES A PAS DÉJÀ',
+    '  - Acte d\'achat du logement (prix, frais, éventuelle ventilation terrain / bâti / mobilier)',
+    '  - Offre(s) de prêt et tableau d\'amortissement de la banque',
+    '  - Relevé annuel des revenus Airbnb du 1er janvier au 31 décembre',
+    '  - Avis de taxe foncière, appels de charges et relevé annuel de copropriété',
+    '  - Numéro SIRET et, la première année, déclaration de début d\'activité',
+    '  - Liasse et déclarations des années précédentes (amortissements en réserve, déficits)','',
+    'Dossier préparé avec Compta LMNP le '+frDate(today())+'. Les montants sont calculés à partir des écritures saisies ; ils restent à valider par le professionnel.'];
+  files.unshift({name:root+'00-A-LIRE.txt',data:'\ufeff'+L.join('\r\n')});
+  return {blob:makeZip(files),name:root.slice(0,-1)+'.zip',n:files.filter(f=>f.name.includes('/Justificatifs/')).length,missing:missing.length};
+}
+$('#bZip').onclick=async e=>{
+  const b=e.currentTarget;b.disabled=true;$('#zipMsg').textContent='Préparation du dossier…';
+  try{
+    const z=await comptaZip();
+    $('#zipMsg').textContent='Dossier prêt : '+z.n+' justificatif'+(z.n>1?'s':'')+(z.missing?', '+z.missing+' non récupéré'+(z.missing>1?'s':'')+' (liste dans 00-A-LIRE)':'')+'.';
+    if(!DL){$('#zipMsg').textContent='Téléchargement indisponible ici : ouvre l\'appli dans un navigateur.';return}
+    try{await DL.save({filename:z.name,data:z.blob});toast('Dossier enregistré.')}
+    catch(err){if(err?.code!=='declined')$('#zipMsg').textContent=err?.code==='host_unavailable'?'Ton appli ne peut pas enregistrer de fichier : ouvre le lien dans Safari ou sur un ordinateur.':'Téléchargement impossible ('+(err?.code||'erreur')+').'}
+  }catch(err){$('#zipMsg').textContent='Préparation impossible ('+String(err?.message||err).slice(0,80)+').'}
+  finally{b.disabled=false}
 };
 
 /* ---------- navigation ---------- */
