@@ -70,3 +70,16 @@ test('versements : apport + prêt à verser à l\'étude, frais de prêt réglé
   assert.strictEqual(w.besoin, 330000);
   assert.ok(w.coherent);
 });
+
+test('Clause : prêt souscrit par un seul acquéreur, sans solidarité ni contribution à la dette', () => {
+  const d = JSON.parse(JSON.stringify(Q.EXEMPLE));
+  d.prets.forEach((k) => { k.egal = false; k.repartition = { [d.acquereurs[0].id]: 100, [d.acquereurs[1].id]: 0 }; });
+  const t = Q.clauseActe(d, Q.calculer(d)).blocs.map((b) => b.texte || '').join('\n');
+  assert.match(t, /Cet emprunt est souscrit par Madame Julie MARTIN seule, qui en assumera seule le remboursement\./);
+  assert.doesNotMatch(t, /solidaires|solidarité rappelée|Contribution à la dette|modalités de contribution à la dette/);
+  assert.match(t, /C – Absence de libéralité\nLes ACQUEREURS entendent écarter toute présomption/);
+  // Prêt commun : la clause de solidarité et de contribution reste.
+  const c = Q.clauseActe(Q.EXEMPLE, Q.calculer(Q.EXEMPLE)).blocs.map((b) => b.texte || '').join('\n');
+  assert.match(c, /solidaires de leur remboursement/);
+  assert.match(c, /C – Contribution à la dette – Modification/);
+});

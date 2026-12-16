@@ -155,20 +155,31 @@
     p('Le financement du prix et des frais au moyen de leur apport personnel est réalisé par chacun des ACQUEREURS à concurrence des sommes suivantes :');
     r.lignes.forEach((l, i) => { if (persoDe(l)) p(nomDe(i) + ' apporte ' + lettres(persoDe(l)) + ' provenant de fonds lui appartenant à titre personnel.'); });
 
+    // Prêts souscrits par au moins deux acquéreurs (solidarité et contribution à la dette).
+    const pretsCommuns = prets.map((k, j) => ({ k, j })).filter(({ k }) => parts(k, acq).filter((x) => x > 0.00001).length >= 2);
     if (prets.length) {
       st('B - Fonds empruntés');
       prets.forEach((k, j) => {
         const auprès = (k.preteur || '').trim() || '……………';
         p((j === 0 ? 'A ce financement personnel s\'ajoute un financement extérieur' : 'S\'y ajoute un second financement extérieur') + ' à concurrence d\'une somme empruntée pour un montant de ' + lettres(n(k.capital)) + ' auprès de ' + auprès + '.');
       });
-      p('Les ACQUEREURS sont, au titre de l\'obligation à la dette, solidaires de leur remboursement.');
+      // Un prêt souscrit par un seul acquéreur : ni solidarité ni contribution à la dette entre les acquéreurs.
+      const nomPret = (k, j) => (prets.length > 1 ? 'le prêt ' + ((k.libelle || '').trim() ? '« ' + k.libelle.trim() + ' » ' : 'n° ' + (j + 1) + ' ') : 'cet emprunt ');
       prets.forEach((k, j) => {
         const pp = parts(k, acq);
-        p('La prise en charge ' + (prets.length > 1 ? 'des remboursements du prêt ' + ((k.libelle || '').trim() ? '« ' + k.libelle.trim() + ' » ' : 'n° ' + (j + 1) + ' ') : 'de ces remboursements ') + 'sera assurée par eux de la façon suivante :');
-        acq.forEach((a, i) => p(nomDe(i) + ' à concurrence de ' + pct(pp[i])));
+        const seul = pp.filter((x) => x > 0.00001).length === 1 ? pp.findIndex((x) => x > 0.00001) : -1;
+        if (seul >= 0) p((prets.length > 1 ? 'Le' + nomPret(k, j).slice(2) : 'Cet emprunt ') + 'est souscrit par ' + nomDe(seul) + ' seul' + (/^Madame/i.test(nomDe(seul)) ? 'e' : '') + ', qui en assumera seul' + (/^Madame/i.test(nomDe(seul)) ? 'e' : '') + ' le remboursement.');
       });
-      p('Cette convention est inopposable au créancier compte tenu de la solidarité rappelée ci-dessus.');
-      p('S\'il est dérogé à cette convention de répartition, il en sera tenu compte au jour de la liquidation de cette indivision, sous réserve d\'en justifier à cette date.');
+      if (pretsCommuns.length) {
+        p('Les ACQUEREURS sont, au titre de l\'obligation à la dette, solidaires ' + (pretsCommuns.length < prets.length ? 'du remboursement des prêts souscrits ensemble.' : 'de leur remboursement.'));
+        pretsCommuns.forEach(({ k, j }) => {
+          const pp = parts(k, acq);
+          p('La prise en charge ' + (prets.length > 1 ? 'des remboursements du prêt ' + ((k.libelle || '').trim() ? '« ' + k.libelle.trim() + ' » ' : 'n° ' + (j + 1) + ' ') : 'de ces remboursements ') + 'sera assurée par eux de la façon suivante :');
+          acq.forEach((a, i) => p(nomDe(i) + ' à concurrence de ' + pct(pp[i])));
+        });
+        p('Cette convention est inopposable au créancier compte tenu de la solidarité rappelée ci-dessus.');
+        p('S\'il est dérogé à cette convention de répartition, il en sera tenu compte au jour de la liquidation de cette indivision, sous réserve d\'en justifier à cette date.');
+      }
       p('L\'assurance décès-invalidité, dans la mesure où elle serait mise en œuvre, profitera en toute hypothèse à l\'indivision et ne sera pas constitutive d\'une créance.');
     }
 
@@ -183,9 +194,11 @@
       ligne('Soit en proportion du coût de l\'opération', (l) => pct(l.quotiteArrondie), '100 %'),
     ].filter(Boolean) });
 
-    st('C – Contribution à la dette – Modification');
-    p('Dans le cas où ces modalités de contribution à la dette ne pourraient pas être respectées, les ACQUEREURS pourront en modifier les règles. Mais, dans ce cas, les obligations nées de ce chef resteront néanmoins à la charge définitive des ACQUEREURS en proportion de leurs droits dans l\'indivision.');
-    p('Les ACQUEREURS entendent en outre écarter toute présomption de libéralité indirecte si la contribution effective de chacun d\'eux ne correspondait pas aux quotes-parts acquises. Cette différence constituera en toute hypothèse une créance entre époux ou entre indivisaires.');
+    if (pretsCommuns.length) {
+      st('C – Contribution à la dette – Modification');
+      p('Dans le cas où ces modalités de contribution à la dette ne pourraient pas être respectées, les ACQUEREURS pourront en modifier les règles. Mais, dans ce cas, les obligations nées de ce chef resteront néanmoins à la charge définitive des ACQUEREURS en proportion de leurs droits dans l\'indivision.');
+    } else st('C – Absence de libéralité');
+    p('Les ACQUEREURS entendent ' + (pretsCommuns.length ? 'en outre ' : '') + 'écarter toute présomption de libéralité indirecte si la contribution effective de chacun d\'eux ne correspondait pas aux quotes-parts acquises. Cette différence constituera en toute hypothèse une créance entre époux ou entre indivisaires.');
     p('Cette créance entre époux ou entre indivisaires ne sera exigible que lors de la liquidation du régime matrimonial ou de l\'indivision, ou lors de la vente ou du partage du bien.');
     p('Elle ne pourra pas faire l\'objet d\'une compensation avec l\'obligation aux charges du mariage ou du ménage.');
 
