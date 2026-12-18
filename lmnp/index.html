@@ -62,6 +62,10 @@ section{margin-top:28px}
 .drop h2{font-size:clamp(30px,5vw,46px)}
 .drop p{margin:0;color:var(--mute);max-width:56ch}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
+.multi{border:2px solid var(--line);padding:14px;margin-top:14px;background:var(--bg);text-align:left}
+.mpThumbs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.mpThumbs figure{margin:0;position:relative;width:72px}.mpThumbs img{width:72px;height:96px;object-fit:cover;border:2px solid var(--line);display:block}
+.mpThumbs figcaption{font-size:12px;text-align:center}.mpThumbs button{position:absolute;top:2px;right:2px;min-height:28px;padding:0 8px;font-size:14px}
 .big{font-size:18px;padding:14px 22px;min-height:56px}
 .fig{background:var(--pk);color:var(--dark);padding:clamp(20px,3vw,32px);display:flex;flex-direction:column;gap:14px;border-left:2px solid var(--line)}
 @media(max-width:760px){.fig{border-left:0;border-top:2px solid var(--line)}}
@@ -182,11 +186,23 @@ dialog form{padding:20px}
         <p>Photo, PDF ou export CSV&nbsp;: tickets, factures, relevé Airbnb, avis de taxe foncière, tableau d'emprunt… Claude lit le document, prépare l'écriture et te dit si elle est déductible. Tu vérifies, tu valides.</p>
         <div class="btns">
           <button class="pri big" id="bPhoto" type="button">Prendre une photo</button>
+          <button class="big" id="bMulti" type="button">Plusieurs pages</button>
           <button class="big" id="bFile" type="button">Choisir des fichiers</button>
           <button class="ghost" id="bManual" type="button">Saisir à la main</button>
         </div>
+        <div class="multi" id="multi" hidden>
+          <p><b id="mpTitle">Document de plusieurs pages</b><br><span class="note">Photographie les pages dans l'ordre. Elles seront lues ensemble et rangées dans un seul PDF.</span></p>
+          <div class="mpThumbs" id="mpThumbs"></div>
+          <div class="btns">
+            <button class="pri" id="mpShot" type="button">Photographier la page 1</button>
+            <button id="mpGal" type="button">Depuis mes photos</button>
+            <button class="pri" id="mpDone" type="button" hidden>Terminer</button>
+            <button class="ghost" id="mpCancel" type="button">Annuler</button>
+          </div>
+        </div>
         <p class="note" id="claudeNote"></p>
         <input class="vh" type="file" id="fPhoto" accept="image/*" capture="environment" tabindex="-1">
+        <input class="vh" type="file" id="fGal" accept="image/*" multiple tabindex="-1">
         <input class="vh" type="file" id="fFile" accept="image/*,application/pdf,.pdf,.csv,.txt" multiple tabindex="-1">
       </div>
       <div class="fig" id="fig"></div>
@@ -939,10 +955,11 @@ async function shrink(file){
   }catch{return file}
 }
 async function sha(file){try{const h=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(h)].slice(0,16).map(b=>b.toString(16).padStart(2,'0')).join('')}catch{return ''}}
-function prompt(name,text,nImg){
+function prompt(name,text,nImg,multi){
   const cats=Object.entries(CATS).map(([k,l])=>'- '+k+' : '+l.map(x=>x[0]+' ('+x[1]+')').join(', ')).join('\n');
   return 'Tu es l\'assistant comptable d\'une personne qui loue un appartement meublé en courte durée (type Airbnb), consacré à 100 % à la location, sous le statut LMNP au régime réel, en France. Exercice en cours : '+S.year+'.\n'+
   'Voici un justificatif nommé « '+name+' »'+(nImg?' : '+nImg+' image(s) jointe(s)':'')+(text?(nImg?', et son texte extrait plus bas':' : son texte est plus bas'):'')+'.\n'+
+  (multi?'Les images sont les pages successives d\'UN SEUL document'+(multi.sent<multi.n?' (pages 1 à '+(multi.sent-1)+' et dernière page sur '+multi.n+')':'')+' : ne compte chaque montant qu\'une fois, utilise le total final.\n':'')+
   'Prépare les écritures comptables et dis, selon le droit fiscal français (BIC, CGI), si chacune est déductible.\n\nRègles :\n'+
   '- Montants en euros TTC (le loueur n\'est pas assujetti à la TVA), toujours positifs.\n'+
   '- "recette" : revenus de location. Pour un relevé, un récapitulatif de versements ou un export Airbnb / Booking / Abritel : une recette par mois (date = dernier jour du mois) pour le montant BRUT payé par les voyageurs pour les nuitées et le ménage, hors taxe de séjour collectée et reversée par la plateforme ; et une charge "plateforme" par mois pour les frais de service prélevés à l\'hôte. Si seul le montant versé net apparaît, mets-le en recette avec confiance "basse" et explique-le.\n'+
@@ -954,7 +971,8 @@ function prompt(name,text,nImg){
   '- Une facture ou un ticket = UNE seule écriture par catégorie (et par statut déductible / non déductible), au total de ces lignes. Ne découpe jamais en plusieurs écritures de même catégorie (pas de sous-groupes linge, vaisselle, déco…). Si tout le document relève d\'une seule catégorie, reprends exactement le montant total payé du document. Si une écriture regroupe plusieurs objets, mets "plusieurs_objets": true (le seuil de 500 € s\'apprécie par objet, pas par facture).\n'+
   '- Un ticket qui mélange des catégories : une écriture par catégorie. En cas de doute sur le caractère professionnel : confiance "basse" et explication dans "remarque".\n'+
   '- Date au format AAAA-MM-JJ : celle de la facture ou du paiement.\n'+
-  (nImg&&!text?'- Photo : donne aussi "coins", les 4 coins de la feuille ou du ticket dans la PREMIÈRE image, en fractions de la largeur et de la hauteur (0 à 1), dans l\'ordre haut-gauche, haut-droit, bas-droit, bas-gauche, par exemple [[0.08,0.05],[0.93,0.07],[0.95,0.96],[0.06,0.94]]. Mets null si la feuille remplit toute l\'image ou si ses bords ne sont pas visibles.\n':'')+
+  (nImg>1&&multi?'- Photos : donne aussi "coins", une liste avec, pour CHAQUE image dans l\'ordre, les 4 coins de la feuille (ou null), au format décrit ensuite.\n':'')+
+  (nImg&&!text?'- Photo : '+(multi?'pour chaque image, ':'donne aussi "coins", ')+'les 4 coins de la feuille ou du ticket'+(multi?'':' dans la PREMIÈRE image')+', en fractions de la largeur et de la hauteur (0 à 1), dans l\'ordre haut-gauche, haut-droit, bas-droit, bas-gauche, par exemple [[0.08,0.05],[0.93,0.07],[0.95,0.96],[0.06,0.94]]. Mets null si la feuille remplit toute l\'image ou si ses bords ne sont pas visibles.\n':'')+
   '- Si une valeur est illisible, donne ta meilleure estimation avec confiance "basse".\n\n'+
   'Catégories (champ "categorie") :\n'+cats+'\n\n'+
   'Réponds uniquement avec ce JSON :\n{"document":"nature du document en quelques mots","ecritures":[{"type":"charge","date":"'+S.year+'-03-14","fournisseur":"IKEA","libelle":"Draps et serviettes","montant":89.9,"categorie":"fournitures","duree":null,"deductible":"oui","part_deductible":100,"motif":"","confiance":"haute","remarque":"","plusieurs_objets":true}]}\n'+
@@ -998,7 +1016,7 @@ function homography(src,dst){ // maps dst -> src (8 unknowns)
     for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
   return B.map((b,i)=>b/A[i][i]);
 }
-async function scanPdf(blob,quad){
+async function scanPage(blob,quad){
   const bmp=await createImageBitmap(blob),W=bmp.width,H=bmp.height;
   const c0=document.createElement('canvas');c0.width=W;c0.height=H;const x0=c0.getContext('2d');x0.drawImage(bmp,0,0);
   const src=x0.getImageData(0,0,W,H).data;c0.width=c0.height=1;
@@ -1027,35 +1045,40 @@ async function scanPdf(blob,quad){
       let v=b<med*.55?255:g[y*ow+x]/b*255;v=(v-70)*255/(235-70);v=v<0?0:v>255?255:v;const j=(y*ow+x)*4;D[j]=D[j+1]=D[j+2]=v;D[j+3]=255}}
   ox.putImageData(im,0,0);
   const jpg=new Uint8Array(await (await toBlob(out,.8)).arrayBuffer());out.width=out.height=1;
-  return jpegPdf(jpg,ow,oh);
+  return {jpg,w:ow,h:oh};
 }
-function jpegPdf(jpg,w,h){
-  const pw=595.28,ph=Math.round(pw*h/w*100)/100,enc=new TextEncoder(),parts=[],offs=[];let len=0;
+async function rawPage(blob){const b=await createImageBitmap(blob);return {jpg:new Uint8Array(await blob.arrayBuffer()),w:b.width,h:b.height}}
+function jpegPdf(pages){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;const N=pages.length;
   const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
   add('%PDF-1.4\n%\xE2\xE3\n');
   const obj=(n,body)=>{offs[n]=len;add(n+' 0 obj\n');if(Array.isArray(body))body.forEach(add);else add(body);add('\nendobj\n')};
   obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
-  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
-  obj(4,['<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
-  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
-  obj(5,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
-  const x=len;let t='xref\n0 6\n0000000000 65535 f \n';for(let i=1;i<=5;i++)t+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
-  add(t+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF');
+  obj(2,'<< /Type /Pages /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] /Count '+N+' >>');
+  pages.forEach(({jpg,w,h},i)=>{
+    const n=3+i*3,pw=595.28,ph=Math.round(pw*h/w*100)/100,cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
+    obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>');
+    obj(n+1,['<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
+    obj(n+2,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+  });
+  const M=3+N*3,x=len;let t='xref\n0 '+M+'\n0000000000 65535 f \n';for(let i=1;i<M;i++)t+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  add(t+'trailer\n<< /Size '+M+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'});
 }
-function keepScan(p,photo,quad){
-  if(!ASSETS||!photo||p.asset||p.assetP)return;
+function keepScan(p,photos,quads){
+  if(!ASSETS||!photos?.length||p.asset||p.assetP)return;
   p.assetP=(async()=>{
-    try{const pdf=await scanPdf(photo,quad);const a=await ASSETS.upload(pdf);p.asset=a.id;p.scan=true}
-    catch{try{const a=await ASSETS.upload(photo);p.asset=a.id}catch{}}
+    try{
+      const pages=[];for(let i=0;i<photos.length;i++){try{pages.push(await scanPage(photos[i],(quads||[])[i]))}catch{pages.push(await rawPage(photos[i]))}}
+      const a=await ASSETS.upload(jpegPdf(pages));p.asset=a.id;p.scan=true;
+    }catch{try{const a=await ASSETS.upload(photos[0]);p.asset=a.id}catch{}}
     renderPend();
   })();
 }
 async function readFile(p){
-  const f=p.file,isPdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name),isImg=/^image\//.test(f.type),maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;
+  const f=p.file,isPdf=!p.pages&&(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)),isImg=!!p.pages||/^image\//.test(f.type),maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;
   p.status='wait';p.msg='Préparation…';renderPend();
-  if(p.hash===undefined)p.hash=await sha(f);
+  if(p.hash===undefined)p.hash=await sha(p.pages?new Blob(p.pages):f);
   if(p.hash&&!p.force){
     const prev=S.ops.find(o=>o.hash===p.hash),twin=S.pending.find(x=>x!==p&&x.hash===p.hash);
     if(prev||twin){p.status='dupfile';p.msg=prev?'Ce document est déjà enregistré : « '+(prev.label||'')+' » du '+frDate(prev.date)+', '+E(prev.montant)+'.':'Ce document est déjà en cours de lecture juste au-dessus.';renderPend();return}
@@ -1063,14 +1086,18 @@ async function readFile(p){
   try{
     let images=[],text='';
     if(isPdf){p.msg='Lecture du PDF…';renderPend();const r=await pdfRead(f,maxImg);text=r.text;images=r.images;if(text.replace(/\s|-|page \d+/g,'').length>1500)images=images.slice(0,2);uploadKeep(p,f,images[0])}
-    else if(isImg){images=[await shrink(f)];p.photo=images[0]}
+    else if(p.pages){images=[];for(let i=0;i<p.pages.length;i++){p.msg='Préparation de la page '+(i+1)+'…';renderPend();images.push(await shrink(p.pages[i]))}p.photo=images.slice()}
+    else if(isImg){images=[await shrink(f)];p.photo=[images[0]]}
     else text=(await f.text()).slice(0,120000);
-    const useImg=IMG&&images.length?images.slice(0,maxImg):[];
-    if(!SAMPLE||(!useImg.length&&!text.trim())){p.status='ready';p.msg=SAMPLE?'Lecture d\'image indisponible ici : complète l\'écriture.':'Complète l\'écriture à la main.';p.entries=[blank()];if(isImg&&p.photo)keepScan(p,p.photo,null);renderPend();return}
+    let useImg=IMG&&images.length?images.slice(0,maxImg):[];
+    if(IMG&&maxImg>1&&images.length>maxImg)useImg=[...images.slice(0,maxImg-1),images[images.length-1]];
+    if(!SAMPLE||(!useImg.length&&!text.trim())){p.status='ready';p.msg=SAMPLE?'Lecture d\'image indisponible ici : complète l\'écriture.':'Complète l\'écriture à la main.';p.entries=[blank()];if(isImg&&p.photo)keepScan(p,p.photo,[]);renderPend();return}
     p.msg='Claude lit le document…';renderPend();
     const opts={modelTier:'default'};if(useImg.length)opts.images=useImg;
-    const r=await SAMPLE.json(prompt(p.name,text,useImg.length),opts);
-    p.doc=String(r?.document||'').slice(0,120);p.quad=r?.coins||null;
+    const r=await SAMPLE.json(prompt(p.name,text,useImg.length,p.pages?{n:images.length,sent:useImg.length}:null),opts);
+    p.doc=String(r?.document||'').slice(0,120);
+    p.quad=p.pages?(Array.isArray(r?.coins)?r.coins:[]):[r?.coins||null];
+    if(p.pages&&images.length>useImg.length)p.quad=[...p.quad.slice(0,useImg.length-1),...Array(images.length-useImg.length).fill(null),p.quad[useImg.length-1]||null];
     p.entries=(Array.isArray(r?.ecritures)?r.ecritures:[]).map(normEntry);p.status='ready';
     p.msg=p.entries.length?'Vérifie puis enregistre.':'Rien à comptabiliser trouvé'+(p.doc?' ('+p.doc+')':'')+'. Ajoute une écriture à la main si besoin.';
   }catch(e){
@@ -1156,9 +1183,30 @@ const drop=$('#drop');
 ['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
 drop.addEventListener('drop',e=>{if(e.dataTransfer?.files?.length)addFiles([...e.dataTransfer.files])});
-$('#bPhoto').onclick=()=>$('#fPhoto').click();
+$('#bPhoto').onclick=()=>{MP=null;$('#fPhoto').click()};
+let MP=null;
+function mpShow(){
+  const on=!!MP;$('#multi').hidden=!on;if(!on)return;
+  for(const u of mpShow.urls||[])URL.revokeObjectURL(u);mpShow.urls=MP.map(f=>URL.createObjectURL(f));
+  $('#mpThumbs').innerHTML=MP.map((f,i)=>'<figure><img alt="Page '+(i+1)+'" src="'+mpShow.urls[i]+'"><figcaption>Page '+(i+1)+'</figcaption><button type="button" class="ghost" data-mpdel="'+i+'" aria-label="Retirer la page '+(i+1)+'">×</button></figure>').join('');
+  $('#mpShot').textContent='Photographier la page '+(MP.length+1);
+  $('#mpDone').hidden=!MP.length;$('#mpDone').textContent='Terminer ('+MP.length+' page'+(MP.length>1?'s':'')+')';
+}
+$('#bMulti').onclick=()=>{if(READONLY){toast(NOACCESS);return}MP=MP||[];mpShow();$('#multi').scrollIntoView({block:'nearest'})};
+$('#mpShot').onclick=()=>$('#fPhoto').click();
+$('#mpGal').onclick=()=>$('#fGal').click();
+$('#mpCancel').onclick=()=>{MP=null;mpShow()};
+$('#mpThumbs').addEventListener('click',e=>{const b=e.target.closest('[data-mpdel]');if(b){MP.splice(+b.dataset.mpdel,1);mpShow()}});
+$('#mpDone').onclick=()=>{
+  if(!MP?.length)return;const pages=MP.slice();MP=null;mpShow();
+  if(pages.length===1){addFiles(pages);return}
+  const p={pid:newId(),file:pages[0],pages,name:'Document de '+pages.length+' pages',status:'wait',msg:'En attente…',entries:[]};
+  S.pending.unshift(p);renderPend();queue=queue.then(()=>readFile(p));
+};
+$('#fGal').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(MP){MP.push(...f);mpShow()}else addFiles(f)});
 $('#bFile').onclick=()=>$('#fFile').click();
-for(const id of ['#fPhoto','#fFile'])$(id).addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+$('#fPhoto').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(MP){MP.push(...f);mpShow()}else addFiles(f)});
+$('#fFile').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
 $('#bManual').onclick=()=>openDlg(null);
 $('#jAdd').onclick=()=>openDlg(null);
 
