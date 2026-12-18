@@ -954,6 +954,7 @@ function prompt(name,text,nImg){
   '- Une facture ou un ticket = UNE seule écriture par catégorie (et par statut déductible / non déductible), au total de ces lignes. Ne découpe jamais en plusieurs écritures de même catégorie (pas de sous-groupes linge, vaisselle, déco…). Si tout le document relève d\'une seule catégorie, reprends exactement le montant total payé du document. Si une écriture regroupe plusieurs objets, mets "plusieurs_objets": true (le seuil de 500 € s\'apprécie par objet, pas par facture).\n'+
   '- Un ticket qui mélange des catégories : une écriture par catégorie. En cas de doute sur le caractère professionnel : confiance "basse" et explication dans "remarque".\n'+
   '- Date au format AAAA-MM-JJ : celle de la facture ou du paiement.\n'+
+  (nImg&&!text?'- Photo : donne aussi "coins", les 4 coins de la feuille ou du ticket dans la PREMIÈRE image, en fractions de la largeur et de la hauteur (0 à 1), dans l\'ordre haut-gauche, haut-droit, bas-droit, bas-gauche, par exemple [[0.08,0.05],[0.93,0.07],[0.95,0.96],[0.06,0.94]]. Mets null si la feuille remplit toute l\'image ou si ses bords ne sont pas visibles.\n':'')+
   '- Si une valeur est illisible, donne ta meilleure estimation avec confiance "basse".\n\n'+
   'Catégories (champ "categorie") :\n'+cats+'\n\n'+
   'Réponds uniquement avec ce JSON :\n{"document":"nature du document en quelques mots","ecritures":[{"type":"charge","date":"'+S.year+'-03-14","fournisseur":"IKEA","libelle":"Draps et serviettes","montant":89.9,"categorie":"fournitures","duree":null,"deductible":"oui","part_deductible":100,"motif":"","confiance":"haute","remarque":"","plusieurs_objets":true}]}\n'+
@@ -978,8 +979,78 @@ function addFiles(files){
   for(const f of files){const p={pid:newId(),file:f,name:f.name||'photo',status:'wait',msg:'En attente…',entries:[]};S.pending.unshift(p);renderPend();queue=queue.then(()=>readFile(p))}
 }
 function uploadKeep(p,keep,fallback){
-  if(!ASSETS||!keep||p.asset)return;
-  ASSETS.upload(keep).then(a=>{p.asset=a.id}).catch(()=>{if(fallback)ASSETS.upload(fallback).then(a=>{p.asset=a.id}).catch(()=>{})});
+  if(!ASSETS||!keep||p.asset||p.assetP)return;
+  p.assetP=ASSETS.upload(keep).then(a=>{p.asset=a.id}).catch(()=>fallback?ASSETS.upload(fallback).then(a=>{p.asset=a.id}).catch(()=>{}):0);
+}
+/* ---------- photo → scan PDF ---------- */
+function goodQuad(q){
+  if(!Array.isArray(q)||q.length!==4||!q.every(c=>Array.isArray(c)&&c.length===2&&c.every(v=>typeof v==='number'&&v>=-.02&&v<=1.02)))return null;
+  let sign=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4],z=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(z)<1e-6)return null;const sg=Math.sign(z);if(sign&&sg!==sign)return null;sign=sg}
+  let area=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];area+=a[0]*b[1]-b[0]*a[1]}
+  area=Math.abs(area)/2;if(area<.15||area>.97)return null;
+  const cx=q.reduce((t,c)=>t+c[0],0)/4,cy=q.reduce((t,c)=>t+c[1],0)/4;
+  return q.map(([x,y])=>[Math.max(0,Math.min(1,cx+(x-cx)*1.02)),Math.max(0,Math.min(1,cy+(y-cy)*1.02))]);
+}
+function homography(src,dst){ // maps dst -> src (8 unknowns)
+  const A=[],B=[];
+  for(let i=0;i<4;i++){const [x,y]=dst[i],[u,v]=src[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;[A[c],A[m]]=[A[m],A[c]];[B[c],B[m]]=[B[m],B[c]];
+    for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];B[r]-=f*B[c]}}
+  return B.map((b,i)=>b/A[i][i]);
+}
+async function scanPdf(blob,quad){
+  const bmp=await createImageBitmap(blob),W=bmp.width,H=bmp.height;
+  const c0=document.createElement('canvas');c0.width=W;c0.height=H;const x0=c0.getContext('2d');x0.drawImage(bmp,0,0);
+  const src=x0.getImageData(0,0,W,H).data;c0.width=c0.height=1;
+  const q=goodQuad(quad);let ow=W,oh=H,map=null;
+  if(q){
+    const P=q.map(([x,y])=>[x*W,y*H]),d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    ow=Math.round((d(P[0],P[1])+d(P[3],P[2]))/2);oh=Math.round((d(P[0],P[3])+d(P[1],P[2]))/2);
+    const k=Math.min(1,1800/Math.max(ow,oh));ow=Math.max(50,Math.round(ow*k));oh=Math.max(50,Math.round(oh*k));
+    map=homography(P,[[0,0],[ow,0],[ow,oh],[0,oh]]);
+  }
+  const g=new Float32Array(ow*oh);
+  for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){
+    let sx=x,sy=y;if(map){const w=map[6]*x+map[7]*y+1;sx=(map[0]*x+map[1]*y+map[2])/w;sy=(map[3]*x+map[4]*y+map[5])/w}
+    const ix=Math.min(W-1,Math.max(0,sx|0)),iy=Math.min(H-1,Math.max(0,sy|0)),j=(iy*W+ix)*4;
+    g[y*ow+x]=.299*src[j]+.587*src[j+1]+.114*src[j+2];
+  }
+  // fond : maximum local sur une grille, lissé, puis division (blanchit le papier, efface les ombres)
+  const cs=Math.max(16,Math.round(Math.max(ow,oh)/40)),gw=Math.ceil(ow/cs),gh=Math.ceil(oh/cs),bg=new Float32Array(gw*gh);
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){const v=[];for(let y=gy*cs;y<Math.min(oh,(gy+1)*cs);y+=2)for(let x=gx*cs;x<Math.min(ow,(gx+1)*cs);x+=2)v.push(g[y*ow+x]);v.sort((a,b)=>a-b);bg[gy*gw+gx]=Math.max(40,v[Math.floor(v.length*.9)]||255)}
+  const bs=new Float32Array(gw*gh);for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){let t=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=gy+dy,xx=gx+dx;if(yy>=0&&yy<gh&&xx>=0&&xx<gw){t+=Math.max(bg[yy*gw+xx],bg[gy*gw+gx]*.8);n++}}bs[gy*gw+gx]=t/n}
+  const med=[...bs].sort((a,b)=>a-b)[Math.floor(bs.length*.6)];
+  const out=document.createElement('canvas');out.width=ow;out.height=oh;const ox=out.getContext('2d'),im=ox.createImageData(ow,oh),D=im.data;
+  for(let y=0;y<oh;y++){const fy=Math.min(gh-1.001,Math.max(0,y/cs-.5)),y0=fy|0,ty=fy-y0;
+    for(let x=0;x<ow;x++){const fx=Math.min(gw-1.001,Math.max(0,x/cs-.5)),x0=fx|0,tx=fx-x0,y1=Math.min(gh-1,y0+1),x1=Math.min(gw-1,x0+1);
+      const b=(bs[y0*gw+x0]*(1-tx)+bs[y0*gw+x1]*tx)*(1-ty)+(bs[y1*gw+x0]*(1-tx)+bs[y1*gw+x1]*tx)*ty;
+      let v=b<med*.55?255:g[y*ow+x]/b*255;v=(v-70)*255/(235-70);v=v<0?0:v>255?255:v;const j=(y*ow+x)*4;D[j]=D[j+1]=D[j+2]=v;D[j+3]=255}}
+  ox.putImageData(im,0,0);
+  const jpg=new Uint8Array(await (await toBlob(out,.8)).arrayBuffer());out.width=out.height=1;
+  return jpegPdf(jpg,ow,oh);
+}
+function jpegPdf(jpg,w,h){
+  const pw=595.28,ph=Math.round(pw*h/w*100)/100,enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  add('%PDF-1.4\n%\xE2\xE3\n');
+  const obj=(n,body)=>{offs[n]=len;add(n+' 0 obj\n');if(Array.isArray(body))body.forEach(add);else add(body);add('\nendobj\n')};
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4,['<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n',jpg,'\nendstream']);
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
+  obj(5,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+  const x=len;let t='xref\n0 6\n0000000000 65535 f \n';for(let i=1;i<=5;i++)t+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  add(t+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function keepScan(p,photo,quad){
+  if(!ASSETS||!photo||p.asset||p.assetP)return;
+  p.assetP=(async()=>{
+    try{const pdf=await scanPdf(photo,quad);const a=await ASSETS.upload(pdf);p.asset=a.id;p.scan=true}
+    catch{try{const a=await ASSETS.upload(photo);p.asset=a.id}catch{}}
+    renderPend();
+  })();
 }
 async function readFile(p){
   const f=p.file,isPdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name),isImg=/^image\//.test(f.type),maxImg=IMG?.maxCount?Math.min(IMG.maxCount,5):0;
@@ -992,20 +1063,21 @@ async function readFile(p){
   try{
     let images=[],text='';
     if(isPdf){p.msg='Lecture du PDF…';renderPend();const r=await pdfRead(f,maxImg);text=r.text;images=r.images;if(text.replace(/\s|-|page \d+/g,'').length>1500)images=images.slice(0,2);uploadKeep(p,f,images[0])}
-    else if(isImg){images=[await shrink(f)];uploadKeep(p,images[0])}
+    else if(isImg){images=[await shrink(f)];p.photo=images[0]}
     else text=(await f.text()).slice(0,120000);
     const useImg=IMG&&images.length?images.slice(0,maxImg):[];
-    if(!SAMPLE||(!useImg.length&&!text.trim())){p.status='ready';p.msg=SAMPLE?'Lecture d\'image indisponible ici : complète l\'écriture.':'Complète l\'écriture à la main.';p.entries=[blank()];renderPend();return}
+    if(!SAMPLE||(!useImg.length&&!text.trim())){p.status='ready';p.msg=SAMPLE?'Lecture d\'image indisponible ici : complète l\'écriture.':'Complète l\'écriture à la main.';p.entries=[blank()];if(isImg&&p.photo)keepScan(p,p.photo,null);renderPend();return}
     p.msg='Claude lit le document…';renderPend();
     const opts={modelTier:'default'};if(useImg.length)opts.images=useImg;
     const r=await SAMPLE.json(prompt(p.name,text,useImg.length),opts);
-    p.doc=String(r?.document||'').slice(0,120);
+    p.doc=String(r?.document||'').slice(0,120);p.quad=r?.coins||null;
     p.entries=(Array.isArray(r?.ecritures)?r.ecritures:[]).map(normEntry);p.status='ready';
     p.msg=p.entries.length?'Vérifie puis enregistre.':'Rien à comptabiliser trouvé'+(p.doc?' ('+p.doc+')':'')+'. Ajoute une écriture à la main si besoin.';
   }catch(e){
     p.status='error';p.msg=ERR[e?.code]||(e?.message==='script'?'Lecteur PDF non chargé : vérifie ta connexion.':'La lecture a échoué : réessaie ou complète à la main.');
     if(!p.entries.length)p.entries=[blank()];
   }
+  if(isImg&&p.photo)keepScan(p,p.photo,p.quad);
   renderPend();
 }
 const entOp=(p,e)=>({id:'',multi:!!e.multi,kind:e.kind,date:e.date,label:e.label,fournisseur:e.fournisseur,montant:num(e.montant),cat:e.cat,ded:e.ded,pct:e.pct,note:e.remarque,hash:p.hash});
@@ -1034,7 +1106,7 @@ function renderPend(){
     (p.status==='dupfile'?'<button type="button" data-act="force" data-pid="'+p.pid+'">Lire quand même</button>':'')+
     (p.status==='ready'||p.status==='error'?'<button type="button" data-act="add" data-pid="'+p.pid+'">+ Écriture</button>'+(p.entries.length>1?'<button type="button" data-act="merge" data-pid="'+p.pid+'">Regrouper</button><button type="button" class="pri" data-act="saveall" data-pid="'+p.pid+'">Tout enregistrer</button>':''):'')+
     '<button type="button" class="ghost" data-act="close" data-pid="'+p.pid+'">'+(p.status==='wait'?'Masquer':'Ignorer')+'</button></span></div>'+
-    '<p class="note" role="status">'+(p.status==='dupfile'?'<span class="badge dup">Doublon</span> ':'')+esc(p.msg)+'</p>'+(p.status==='wait'||p.status==='dupfile'?'':p.entries.map((e,i)=>entForm(p,e,i)).join(''))+'</div>').join('');
+    '<p class="note" role="status">'+(p.status==='dupfile'?'<span class="badge dup">Doublon</span> ':'')+esc(p.msg)+(p.asset?' <a href="/_blob/'+encodeURIComponent(p.asset)+'" target="_blank" rel="noopener">Voir '+(p.scan?'le scan':'le justificatif')+'</a>':p.assetP&&p.photo?' Préparation du scan…':'')+'</p>'+(p.status==='wait'||p.status==='dupfile'?'':p.entries.map((e,i)=>entForm(p,e,i)).join(''))+'</div>').join('');
 }
 const findP=pid=>S.pending.find(p=>p.pid===pid);
 let pendT=null;
@@ -1048,6 +1120,7 @@ $('#pend').addEventListener('input',ev=>{
 });
 async function saveEntry(p,i){
   const e=p.entries[i];
+  if(p.assetP&&!p.asset){toast('Enregistrement du justificatif…');await Promise.race([p.assetP,new Promise(r=>setTimeout(r,20000))])}
   if(!isDate(e.date)||!(num(e.montant)>0)){toast('Indique une date et un montant.');return false}
   const o0=entOp(p,e),ded=e.ded||(checks(o0).some(x=>x.lvl==='non')?'non':'oui');
   const op={id:e._id||(e._id=newId()),kind:e.kind,date:e.date,label:e.label||catLabel(e.kind,e.cat),fournisseur:e.fournisseur||'',montant:Math.round(num(e.montant)*100)/100,cat:e.cat,
